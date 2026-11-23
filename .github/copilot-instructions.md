@@ -7,7 +7,7 @@ Habit Shaper is a coding-test project: a lightweight web app for build habits, b
 - React on the frontend; Node.js with TypeScript on the backend; MySQL for storage.
 - Implemented as one deployable Fastify app using `@fastify/vite` + `@fastify/react` SSR, with file-based routes in `client/` and API plugins mounted under `/api` in the same process.
 - The whole stack must run with `docker compose up` from the repository root, with automatic schema bootstrap on first boot. No local runtime or database install may be required.
-- The current scaffold is plain JavaScript; TypeScript is the stated target. Migrate incrementally rather than rewriting unrelated files.
+- The project is TypeScript (`.ts`/`.tsx`) with strict type checking; keep new code typed and run `pnpm typecheck`.
 
 ## Source of truth
 

@@ -10,7 +10,7 @@ Habit Shaper is a lightweight web application for:
 
 The app is a single Fastify server using `@fastify/react` for React server-side rendering, with file-based routes under `client/`. The same server serves the SSR pages, the REST API, and the Vite-built assets. Users register with email and password; there is no email verification in v1.
 
-Target language is **TypeScript** (`.ts` / `.tsx`). The current scaffold is plain JavaScript; see [§12 Current State & Adoption Path](#12-current-state--adoption-path).
+The project is written in **TypeScript** (`.ts` / `.tsx`) with strict type checking via `pnpm typecheck`. See [§12 Current State & Adoption Path](#12-current-state--adoption-path).
 
 ## 2. Goals & Non-goals
 
@@ -157,12 +157,12 @@ Secrets are injected at runtime via environment variables documented in `.env.ex
 
 ## 12. Current State & Adoption Path
 
-The repository currently contains the `@fastify/react` starter scaffold: `client/` with one static page and a Suspense layout, root `server.js` with an in-memory `todoList`, plain JavaScript (no TypeScript), no database, no authentication, and no Docker setup. The SSR monolith described in this document is the intended shape — it is **not** being replaced by a separate SPA + API deployment.
+The repository currently contains the `@fastify/react` starter scaffold, converted to TypeScript: `client/` with one static page and a Suspense layout, root `server.ts` with an in-memory `todoList`, no database, no authentication, and no Docker setup. The SSR monolith described in this document is the intended shape — it is **not** being replaced by a separate SPA + API deployment.
 
 Steps to reach the target architecture:
 
 1. Expand `.gitignore`, remove the misspelled `docs/architrecture.md` stub, and commit a clean baseline.
-2. Adopt TypeScript incrementally (`tsconfig.json`, rename `.js`/`.jsx` to `.ts`/`.tsx`, type the Vite and Fastify config).
+2. TypeScript foundation is in place (`tsconfig.json`, typed Fastify/Vite configs, `pnpm typecheck`).
 3. Add MySQL, ordered migrations, a startup migration runner, and a `plugins/db.ts` pool; remove the in-memory `todoList`.
 4. Implement auth, habit, log, and goal API plugins with Zod validation, plus the pure streak/summary module in `domain/`.
 5. Replace the placeholder page with file-based routes for dashboard, habits, and goals; seed Valtio via `client/context.ts` and use route hooks for SSR data.

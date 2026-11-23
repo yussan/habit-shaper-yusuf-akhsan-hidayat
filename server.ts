@@ -1,0 +1,38 @@
+import Fastify from 'fastify'
+import FastifyVite from '@fastify/vite'
+
+const server = Fastify({
+  logger: {
+    transport: {
+      target: '@fastify/one-line-logger',
+    },
+  },
+})
+
+await server.register(FastifyVite, {
+  root: import.meta.dirname,
+  renderer: '@fastify/react',
+})
+
+server.setErrorHandler((error, _request, reply) => {
+  console.error(error)
+  reply.send({ error })
+})
+
+await server.vite.ready()
+
+server.decorate('db', {
+  todoList: ['Do laundry', 'Respond to emails', 'Write report'],
+})
+
+server.put<{ Body: string }>('/api/todo/items', (request, reply) => {
+  server.db.todoList.push(request.body)
+  reply.send({ ok: true })
+})
+
+server.delete<{ Body: number }>('/api/todo/items', (request, reply) => {
+  server.db.todoList.splice(request.body, 1)
+  reply.send({ ok: true })
+})
+
+await server.listen({ port: 3000 })

@@ -9,6 +9,7 @@ Implementation checklist for the coding test, ordered so that **all planning is 
 - [x] Write `docs/architecture.md`
 - [x] Write `docs/data-model.md`
 - [x] Write `docs/task-breakdown.md`
+- [x] Set up GitHub Copilot project skills and repo instructions in `.github/`
 - [ ] Finalize §4 Repository Structure in `docs/architecture.md` (currently `WIP`)
 - [ ] Review all three docs against [requirements.md](./requirements.md) (PDF source of truth)
 - [ ] Expand `.gitignore` (`.env*`, logs, `.DS_Store`, coverage)
@@ -20,10 +21,10 @@ Implementation checklist for the coding test, ordered so that **all planning is 
 
 ## Phase 1 — Foundation
 
-- [ ] Add `tsconfig.json` and TypeScript dependencies
-- [ ] Incrementally rename `.js`/`.jsx` → `.ts`/`.tsx` (configs first, then `client/`)
+- [x] Add `tsconfig.json` and TypeScript dependencies
+- [x] Rename `.js`/`.jsx` → `.ts`/`.tsx` (configs, server, and `client/`)
 - [ ] Create `plugins/`, `domain/`, `migrations/` directories
-- [ ] Verify `pnpm build` and SSR dev server still work after the rename
+- [x] Verify `pnpm typecheck`, `pnpm build`, and SSR dev server still work
 - [ ] Commit: `chore: adopt TypeScript and scaffold server plugins`
 
 **Exit criteria:** app builds and renders with TypeScript; structure matches architecture §4.
