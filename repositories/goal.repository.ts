@@ -43,6 +43,10 @@ export async function findOwnedActiveHabit(userId: bigint, habitId: bigint) {
   })
 }
 
+export function findOwnedGoal(userId: bigint, id: bigint) {
+  return prisma.goal.findFirst({ where: { id, userId }, select: goalSelect })
+}
+
 export async function createGoal(
   userId: bigint,
   input: CreateGoalInput,
@@ -59,6 +63,37 @@ export async function createGoal(
     },
     select: goalSelect,
   })
+}
+
+export async function updateOwnedGoal(
+  userId: bigint,
+  id: bigint,
+  input: CreateGoalInput,
+): Promise<GoalRecord | null> {
+  const existing = await findOwnedGoal(userId, id)
+
+  if (!existing) return null
+
+  return prisma.goal.update({
+    where: { id },
+    data: {
+      habitId: BigInt(input.habitId),
+      metric: input.metric,
+      targetValue: input.targetValue,
+      period: input.period,
+      startDate: fromDateKey(input.startDate),
+      endDate: input.endDate ? fromDateKey(input.endDate) : null,
+    },
+    select: goalSelect,
+  })
+}
+
+export async function deleteOwnedGoal(userId: bigint, id: bigint) {
+  const existing = await findOwnedGoal(userId, id)
+
+  if (!existing) return null
+
+  return prisma.goal.delete({ where: { id } })
 }
 
 export async function findGoalHabitLogs(

@@ -65,10 +65,12 @@ Implementation checklist for the coding test, ordered so that **all planning is 
 - [x] `GET /api/dashboard`: single response with summary cards and ISO week chart; habits excluded because `GET /api/habits` owns them
 - [x] `GET /api/goals`: goal list with derived progress/status, `habitId`/`status` filters, and shared habit-day math
 - [x] `POST /api/goals`: Zod-validated creation with active-habit ownership check and derived initial progress/status
+- [x] `PATCH /api/goals/:id`: partial update merged onto stored goal before full re-validation, ownership scoped
+- [x] `DELETE /api/goals/:id`: ownership-scoped hard delete
 - [x] `docs/api.md`: method/path, query parameters, payloads, success/error responses, and curl examples for the full v1 API surface
 - [ ] `POST /api/auth/register` and `/api/auth/logout` with the same layering
 - [ ] Habit read-one, check-ins, relapses, and summary endpoints
-- [ ] Goal update/delete endpoints
+
 - [ ] `plugins/api/dashboard.ts`: aggregated overview
 - [ ] Zod validation for every body/query; consistent `{ data }` / `{ error }` envelope
 - [ ] Ownership scoping on every query (`404` for foreign IDs)

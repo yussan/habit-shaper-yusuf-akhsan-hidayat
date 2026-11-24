@@ -2,13 +2,13 @@
 
 HTTP contract for the Fastify API mounted under `/api`. All examples use the local development server at `http://localhost:3000`.
 
-> **Status:** `POST /api/auth/login`, `GET`/`POST`/`PATCH`/`DELETE /api/habits`, `GET /api/dashboard`, and `GET`/`POST /api/goals` are implemented. The other endpoints below are the planned v1 contract and are labelled **Planned**; their payloads and responses show the intended shape.
+> **Status:** `POST /api/auth/login`, `GET`/`POST`/`PATCH`/`DELETE /api/habits`, `GET /api/dashboard`, and `GET`/`POST`/`PATCH`/`DELETE /api/goals` are implemented. The other endpoints below are the planned v1 contract and are labelled **Planned**; their payloads and responses show the intended shape.
 
 ## Conventions
 
 - **Content type:** `application/json` for requests and responses.
 - **Base URL:** `http://localhost:3000` in development.
-- **Authentication:** protected endpoints accept `Authorization: Bearer <token>` from login, or the equivalent `habit_shaper_session` cookie. `GET`/`POST`/`PATCH`/`DELETE /api/habits`, `GET /api/dashboard`, and `GET`/`POST /api/goals` are the implemented protected endpoints; the rest are still planned.
+- **Authentication:** protected endpoints accept `Authorization: Bearer <token>` from login, or the equivalent `habit_shaper_session` cookie. `GET`/`POST`/`PATCH`/`DELETE /api/habits`, `GET /api/dashboard`, and `GET`/`POST`/`PATCH`/`DELETE /api/goals` are the implemented protected endpoints; the rest are still planned.
 - **Envelope:**
   - Success: `{ "data": ... }`
   - Error: `{ "error": { "code": "...", "message": "...", "fieldErrors"? } }`
@@ -746,6 +746,132 @@ curl -i -X POST http://localhost:3000/api/goals \
   -d '{"habitId":"9","metric":"streak_days","targetValue":20,"period":"overall","startDate":"2026-11-01"}'
 ```
 
+### `PATCH /api/goals/:id`
+
+Update editable fields of one of the signed-in user's goals. The partial patch is merged onto the stored goal and re-validated, so cross-field rules (for example `weekly_rate` targets cannot exceed `100`) still apply. Protected endpoint.
+
+**Headers**
+
+| Name | Required | Value |
+| --- | --- | --- |
+| `Authorization` | yes* | `Bearer <token>` from `POST /api/auth/login` |
+
+\* The `habit_shaper_session` cookie is accepted as an alternative.
+
+**Path parameters**
+
+| Name | Required | Format |
+| --- | --- | --- |
+| `id` | yes | numeric goal id |
+
+**Sample payload**
+
+```json
+{ "targetValue": 30, "endDate": "2026-12-31" }
+```
+
+All fields are optional, but the body cannot be empty. Accepted fields are `habitId`, `metric`, `targetValue`, `period`, `startDate`, and `endDate`. Passing `null` for `endDate` clears it. If `habitId` changes, the new habit must be active and owned by the user.
+
+**Success — `200 OK`**
+
+```json
+{
+  "data": {
+    "goal": {
+      "id": "13",
+      "habitId": "9",
+      "habitName": "Morning meditation",
+      "name": "30 days logged",
+      "metric": "total_days",
+      "targetValue": 30,
+      "period": "overall",
+      "startDate": "2026-11-01",
+      "endDate": "2026-12-31",
+      "progress": 12,
+      "status": "active"
+    }
+  }
+}
+```
+
+**Errors**
+
+`400 Bad Request` — invalid id, invalid patch, or a cross-field rule broken by the merged values:
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Invalid goal payload",
+    "fieldErrors": { "targetValue": "Weekly rate target cannot exceed 100" }
+  }
+}
+```
+
+`401 Unauthorized` — missing, invalid, or expired token. `404 Not Found` — the goal or the replacement habit does not exist, belongs to another user, or is archived:
+
+```json
+{
+  "error": { "code": "NOT_FOUND", "message": "Goal not found" }
+}
+```
+
+**Sample curl**
+
+```bash
+TOKEN='paste data.session.token from login'
+
+curl -i -X PATCH http://localhost:3000/api/goals/13 \
+  -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"targetValue":30,"endDate":"2026-12-31"}'
+```
+
+### `DELETE /api/goals/:id`
+
+Delete a goal. Unlike habits, goals have no archive column, so this is a hard delete; logs and habits are untouched. Protected endpoint.
+
+**Headers**
+
+| Name | Required | Value |
+| --- | --- | --- |
+| `Authorization` | yes* | `Bearer <token>` from `POST /api/auth/login` |
+
+\* The `habit_shaper_session` cookie is accepted as an alternative.
+
+**Path parameters**
+
+| Name | Required | Format |
+| --- | --- | --- |
+| `id` | yes | numeric goal id |
+
+**Query parameters:** none. **Payload:** none.
+
+**Success — `200 OK`**
+
+```json
+{ "data": { "goal": { "id": "13", "deleted": true } } }
+```
+
+**Errors**
+
+`400 Bad Request` — invalid id. `401 Unauthorized` — missing, invalid, or expired token. `404 Not Found` — the goal does not exist or belongs to another user:
+
+```json
+{
+  "error": { "code": "NOT_FOUND", "message": "Goal not found" }
+}
+```
+
+**Sample curl**
+
+```bash
+TOKEN='paste data.session.token from login'
+
+curl -i -X DELETE http://localhost:3000/api/goals/13 \
+  -H "Authorization: Bearer $TOKEN"
+```
+
 ## Planned endpoints
 
 Use `curl -b cookies.txt` or `-H "Authorization: Bearer $TOKEN"` for all of these once logged in.
@@ -1005,61 +1131,5 @@ curl -i -b cookies.txt 'http://localhost:3000/api/habits/1/summary?from=2026-11-
 
 
 
-### `PATCH /api/goals/:id`
-
-Update goal fields.
-
-**Query parameters:** none.
-
-**Sample payload**
-
-```json
-{ "targetValue": 30, "endDate": "2026-12-31" }
-```
-
-**Success — `200 OK`**
-
-```json
-{
-  "data": {
-    "goal": {
-      "id": "1",
-      "targetValue": 30,
-      "endDate": "2026-12-31",
-      "status": "active"
-    }
-  }
-}
-```
-
-**Errors:** `400 VALIDATION_ERROR`, `401 UNAUTHORIZED`, `404 NOT_FOUND`.
-
-**Sample curl**
-
-```bash
-curl -i -b cookies.txt -X PATCH http://localhost:3000/api/goals/1 \
-  -H 'Content-Type: application/json' \
-  -d '{"targetValue":30,"endDate":"2026-12-31"}'
-```
-
-### `DELETE /api/goals/:id`
-
-Remove a goal.
-
-**Query parameters:** none. **Payload:** none.
-
-**Success — `200 OK`**
-
-```json
-{ "data": { "goal": { "id": "1", "deleted": true } } }
-```
-
-**Errors:** `401 UNAUTHORIZED`, `404 NOT_FOUND`.
-
-**Sample curl**
-
-```bash
-curl -i -b cookies.txt -X DELETE http://localhost:3000/api/goals/1
-```
 
 

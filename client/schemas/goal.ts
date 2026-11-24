@@ -29,12 +29,15 @@ const numericId = z
 
 const calendarDate = z.string().refine(isCalendarDate, 'Use a valid YYYY-MM-DD date')
 
+const goalMetricSchema = z.enum(['streak_days', 'weekly_rate', 'total_days', 'max_relapses'])
+const goalPeriodSchema = z.enum(['weekly', 'monthly', 'overall'])
+
 export const createGoalSchema = z
   .object({
     habitId: numericId,
-    metric: z.enum(['streak_days', 'weekly_rate', 'total_days', 'max_relapses']),
+    metric: goalMetricSchema,
     targetValue: z.coerce.number().int().positive('Target must be greater than 0'),
-    period: z.enum(['weekly', 'monthly', 'overall']),
+    period: goalPeriodSchema,
     startDate: calendarDate,
     endDate: calendarDate.nullable().optional(),
   })
@@ -48,3 +51,20 @@ export const createGoalSchema = z
   })
 
 export type CreateGoalInput = z.infer<typeof createGoalSchema>
+
+export const updateGoalSchema = z
+  .object({
+    habitId: numericId.optional(),
+    metric: goalMetricSchema.optional(),
+    targetValue: z.coerce.number().int().positive('Target must be greater than 0').optional(),
+    period: goalPeriodSchema.optional(),
+    startDate: calendarDate.optional(),
+    endDate: calendarDate.nullable().optional(),
+  })
+  .refine((data) => Object.keys(data).length > 0, 'Provide at least one field to update')
+
+export type UpdateGoalInput = z.infer<typeof updateGoalSchema>
+
+export const goalIdParamsSchema = z.object({
+  id: z.string().regex(/^\d+$/, 'Use a numeric goal id'),
+})
