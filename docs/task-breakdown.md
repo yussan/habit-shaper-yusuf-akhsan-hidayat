@@ -60,6 +60,7 @@ Implementation checklist for the coding test, ordered so that **all planning is 
 - [x] `POST /api/auth/login`: route/handler/repository/model layers, Zod + bcrypt verification, SHA-256 session token in an `HttpOnly` cookie
 - [x] `GET /api/habits`: Bearer-token auth middleware, `page`/`limit` load-more pagination, ownership-scoped query
 - [x] `POST /api/habits`: Zod-validated creation with normalized daily/weekday schedules and ownership scoping
+- [x] `GET /api/habits/:id`: ownership-scoped single habit for edit-form prefill
 - [x] `PATCH /api/habits/:id`: partial updates with ownership scoping; `type` stays immutable
 - [x] `DELETE /api/habits/:id`: soft archive with ownership scoping (no hard deletes)
 - [x] `GET /api/dashboard`: single response with summary cards and ISO week chart; habits excluded because `GET /api/habits` owns them
@@ -68,8 +69,9 @@ Implementation checklist for the coding test, ordered so that **all planning is 
 - [x] `PATCH /api/goals/:id`: partial update merged onto stored goal before full re-validation, ownership scoped
 - [x] `DELETE /api/goals/:id`: ownership-scoped hard delete
 - [x] `docs/api.md`: method/path, query parameters, payloads, success/error responses, and curl examples for the full v1 API surface
-- [ ] `POST /api/auth/register` and `/api/auth/logout` with the same layering
-- [ ] Habit read-one, check-ins, relapses, and summary endpoints
+- [x] `POST /api/auth/register`: reuses the sign-up Zod schema, bcrypt hash, lowercase email, no email verification
+- [x] `POST /api/auth/logout`: hashes the presented token with SHA-256, deletes the session, and expires the cookie
+- [ ] Habit check-ins, relapses, and summary endpoints
 
 - [ ] `plugins/api/dashboard.ts`: aggregated overview
 - [ ] Zod validation for every body/query; consistent `{ data }` / `{ error }` envelope

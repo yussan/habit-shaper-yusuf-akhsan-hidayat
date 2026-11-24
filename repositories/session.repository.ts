@@ -17,3 +17,7 @@ export async function findActiveSessionByTokenHash(tokenHash: string) {
     select: { userId: true, expiresAt: true },
   })
 }
+
+export async function deleteSessionByTokenHash(tokenHash: string) {
+  return prisma.session.deleteMany({ where: { tokenHash } })
+}

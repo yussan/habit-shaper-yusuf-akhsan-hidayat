@@ -31,10 +31,15 @@ function tokenFromCookieHeader(header: string | undefined) {
   return undefined
 }
 
-export async function requireAuth(request: FastifyRequest, reply: FastifyReply) {
-  const token =
+export function sessionTokenFromRequest(request: FastifyRequest) {
+  return (
     tokenFromBearerHeader(request.headers.authorization) ??
     tokenFromCookieHeader(request.headers.cookie)
+  )
+}
+
+export async function requireAuth(request: FastifyRequest, reply: FastifyReply) {
+  const token = sessionTokenFromRequest(request)
 
   if (!token) return unauthorized(reply)
 

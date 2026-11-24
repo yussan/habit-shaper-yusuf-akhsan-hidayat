@@ -2,13 +2,13 @@
 
 HTTP contract for the Fastify API mounted under `/api`. All examples use the local development server at `http://localhost:3000`.
 
-> **Status:** `POST /api/auth/login`, `GET` (list and by id), `POST`, `PATCH`, and `DELETE /api/habits`, `GET /api/dashboard`, and `GET`/`POST`/`PATCH`/`DELETE /api/goals` are implemented. The other endpoints below are the planned v1 contract and are labelled **Planned**; their payloads and responses show the intended shape.
+> **Status:** `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET` (list and by id), `POST`, `PATCH`, and `DELETE /api/habits`, `GET /api/dashboard`, and `GET`/`POST`/`PATCH`/`DELETE /api/goals` are implemented. The other endpoints below are the planned v1 contract and are labelled **Planned**; their payloads and responses show the intended shape.
 
 ## Conventions
 
 - **Content type:** `application/json` for requests and responses.
 - **Base URL:** `http://localhost:3000` in development.
-- **Authentication:** protected endpoints accept `Authorization: Bearer <token>` from login, or the equivalent `habit_shaper_session` cookie. `GET` (list and by id), `POST`, `PATCH`, and `DELETE /api/habits`, `GET /api/dashboard`, and `GET`/`POST`/`PATCH`/`DELETE /api/goals` are the implemented protected endpoints; the rest are still planned.
+- **Authentication:** protected endpoints accept `Authorization: Bearer <token>` from login, or the equivalent `habit_shaper_session` cookie. `POST /api/auth/logout`, `GET` (list and by id), `POST`, `PATCH`, and `DELETE /api/habits`, `GET /api/dashboard`, and `GET`/`POST`/`PATCH`/`DELETE /api/goals` are the implemented protected endpoints; the rest are still planned.
 - **Envelope:**
   - Success: `{ "data": ... }`
   - Error: `{ "error": { "code": "...", "message": "...", "fieldErrors"? } }`
@@ -944,13 +944,9 @@ curl -i -H "Authorization: Bearer $TOKEN" \
   http://localhost:3000/api/habits/9
 ```
 
-## Planned endpoints
-
-Use `curl -b cookies.txt` or `-H "Authorization: Bearer $TOKEN"` for all of these once logged in.
-
 ### `POST /api/auth/register`
 
-Create an account. Public endpoint.
+Create an account. Public endpoint. There is no email verification step — the account is usable immediately with `POST /api/auth/login`.
 
 **Query parameters:** none.
 
@@ -965,6 +961,8 @@ Create an account. Public endpoint.
 }
 ```
 
+`name` is accepted so the existing sign-up form can post unchanged, but the `users` table has no name column, so it is not stored or returned. Email is stored lowercased. Password must be at least 8 characters and match `confirmPassword`.
+
 **Success — `201 Created`**
 
 ```json
@@ -975,7 +973,23 @@ Create an account. Public endpoint.
 }
 ```
 
-**Errors:** `400 VALIDATION_ERROR`, `409 CONFLICT` when the email is already registered.
+Registration does not issue a session. Call `POST /api/auth/login` afterwards to get a token/cookie.
+
+**Errors**
+
+`400 Bad Request` — validation failure:
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Invalid register payload",
+    "fieldErrors": { "password": "Use at least 8 characters" }
+  }
+}
+```
+
+`409 Conflict` — email already registered (case-insensitive):
 
 ```json
 {
@@ -993,7 +1007,7 @@ curl -i -X POST http://localhost:3000/api/auth/register \
 
 ### `POST /api/auth/logout`
 
-End the current session. Requires authentication.
+End the current session. Requires authentication; accepts a Bearer token or the session cookie. The raw token is hashed with SHA-256 before the session row is deleted, and the cookie is expired in the response.
 
 **Query parameters:** none. **Payload:** none.
 
@@ -1003,13 +1017,30 @@ End the current session. Requires authentication.
 { "data": { "ok": true } }
 ```
 
-**Errors:** `401 UNAUTHORIZED`.
+The response also includes `Set-Cookie: habit_shaper_session=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT` (plus `Secure` in production).
+
+**Errors**
+
+`401 Unauthorized` — missing, invalid, or expired token:
+
+```json
+{
+  "error": { "code": "UNAUTHORIZED", "message": "Sign in required" }
+}
+```
 
 **Sample curl**
 
 ```bash
-curl -i -b cookies.txt -X POST http://localhost:3000/api/auth/logout
+TOKEN='paste data.session.token from login'
+
+curl -i -X POST http://localhost:3000/api/auth/logout \
+  -H "Authorization: Bearer $TOKEN"
 ```
+
+## Planned endpoints
+
+Use `curl -b cookies.txt` or `-H "Authorization: Bearer $TOKEN"` for all of these once logged in.
 
 ### `POST /api/habits/:id/check-ins`
 

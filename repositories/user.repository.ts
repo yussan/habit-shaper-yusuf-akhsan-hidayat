@@ -17,6 +17,20 @@ export async function findAuthUserByEmail(email: string): Promise<UserRecord | n
   })
 }
 
+export async function createUser(input: {
+  email: string
+  passwordHash: string
+  timezone: string
+}): Promise<UserRecord> {
+  return prisma.user.create({
+    data: input,
+    select: {
+      ...authUserSelect,
+      passwordHash: true,
+    },
+  })
+}
+
 export async function findUserById(id: bigint) {
   return prisma.user.findUnique({
     where: { id },
