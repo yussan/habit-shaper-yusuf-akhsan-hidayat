@@ -68,7 +68,8 @@ habit-shaper/
 ├── prisma7.config.ts            # Prisma CLI config (loads .env, points to schema/migrations)
 ├── prisma/
 │   ├── schema.prisma            # MySQL models matching docs/data-model.md
-│   └── migrations/              # Prisma Migrate history (generated after DB is available)
+│   ├── seed.ts                  # demo user seeder (prints email + password)
+│   └── migrations/              # Prisma Migrate history
 ├── generated/prisma/            # generated Prisma Client (gitignored; run `pnpm prisma:generate`)
 ├── lib/
 │   ├── prisma.ts                # server-only PrismaClient singleton + MariaDB adapter
@@ -128,6 +129,7 @@ Migration commands:
 - `pnpm db:migrate --name init` — create and apply a new migration while developing (requires a running MySQL).
 - `pnpm migrate` / `pnpm db:deploy` — apply committed migrations only; safe for production/startup.
 - `lib/migrate.ts` calls the deploy command at startup when `NODE_ENV=production`, or in development when `RUN_MIGRATIONS=true`. A failed migration aborts server startup before it accepts traffic.
+- `pnpm db:seed` runs `prisma/seed.ts` (registered in `prisma7.config.ts`). It upserts the demo user with a bcrypt hash and prints the plaintext email/password. It then resets and recreates four demo habits (three build, one break), 24 dated `habit_logs` entries for streaks/relapses, and four goals spanning `streak_days`, `total_days`, and `weekly_rate`. Override the login with `SEED_USER_EMAIL` / `SEED_USER_PASSWORD`; re-running resets the password and all demo rows. The UI still uses `client/data/` until SSR `getData` is wired to the API.
 
 ## 5. Domain Model
 

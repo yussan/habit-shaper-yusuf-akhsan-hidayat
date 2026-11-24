@@ -38,7 +38,8 @@ Implementation checklist for the coding test, ordered so that **all planning is 
 - [x] Add `.env.example` with `DATABASE_URL` (remaining variables to follow with auth/compose)
 - [x] Add `lib/migrate.ts` runner and `prisma migrate deploy` startup step (production, or `RUN_MIGRATIONS=true` in dev)
 - [ ] Add `lib/prisma.ts`-backed Fastify decoration for API plugins
-- [ ] Generate the initial migration once MySQL is reachable
+- [x] Generate and apply the initial Prisma migration (`prisma/migrations/`)
+- [x] Add `prisma/seed.ts` demo login + habits/logs/goals seeder and configure `prisma db seed`
 - [ ] Remove the in-memory `todoList` and its `PUT`/`DELETE` demo endpoints
 - [ ] Commit: `feat: add Prisma MySQL schema and database client`
 

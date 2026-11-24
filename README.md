@@ -98,6 +98,33 @@ pnpm migrate
 # same as: pnpm db:deploy
 ```
 
+Seed a demo login:
+
+```bash
+pnpm db:seed
+```
+
+This upserts a user, prints the credentials, and creates demo habits, daily logs, and goals:
+
+```
+Email:    demo@habitshaper.test
+Password: password123
+
+Seeded demo habits
+  - Morning meditation: 12-day completion streak · done today
+  - Read 20 pages: 6-day completion streak · pending today
+  - Exercise: 3 recent sessions · Mon/Wed/Fri schedule
+  - No doomscrolling: 4 clean days · clean today
+
+Seeded demo goals
+  - Meditate 20 days: 12 / 20 days
+  - Read 30 days: 6 / 30 days this month
+  - 80% weekly completion: 80% target for the current week
+  - 4 clean days: 4 / 4 clean days
+```
+
+Override the login with `SEED_USER_EMAIL` and `SEED_USER_PASSWORD` in `.env`. Re-running the seed resets the password and replaces all demo habits, logs, and goals so the sample stays consistent. The pages still render their built-in static demo data until the API/SSR data layer is connected.
+
 During `pnpm dev`, migrations are skipped by default so UI work does not require a database. Set `RUN_MIGRATIONS=true` to run them on dev startup too.
 
 ### Containerized run (planned)
