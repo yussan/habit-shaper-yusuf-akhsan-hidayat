@@ -2,13 +2,13 @@
 
 HTTP contract for the Fastify API mounted under `/api`. All examples use the local development server at `http://localhost:3000`.
 
-> **Status:** `POST /api/auth/login`, `GET`/`POST`/`PATCH`/`DELETE /api/habits`, `GET /api/dashboard`, and `GET /api/goals` are implemented. The other endpoints below are the planned v1 contract and are labelled **Planned**; their payloads and responses show the intended shape.
+> **Status:** `POST /api/auth/login`, `GET`/`POST`/`PATCH`/`DELETE /api/habits`, `GET /api/dashboard`, and `GET`/`POST /api/goals` are implemented. The other endpoints below are the planned v1 contract and are labelled **Planned**; their payloads and responses show the intended shape.
 
 ## Conventions
 
 - **Content type:** `application/json` for requests and responses.
 - **Base URL:** `http://localhost:3000` in development.
-- **Authentication:** protected endpoints accept `Authorization: Bearer <token>` from login, or the equivalent `habit_shaper_session` cookie. `GET`/`POST`/`PATCH`/`DELETE /api/habits`, `GET /api/dashboard`, and `GET /api/goals` are the implemented protected endpoints; the rest are still planned.
+- **Authentication:** protected endpoints accept `Authorization: Bearer <token>` from login, or the equivalent `habit_shaper_session` cookie. `GET`/`POST`/`PATCH`/`DELETE /api/habits`, `GET /api/dashboard`, and `GET`/`POST /api/goals` are the implemented protected endpoints; the rest are still planned.
 - **Envelope:**
   - Success: `{ "data": ... }`
   - Error: `{ "error": { "code": "...", "message": "...", "fieldErrors"? } }`
@@ -651,6 +651,101 @@ curl -i -X DELETE http://localhost:3000/api/habits/13 \
   -H "Authorization: Bearer $TOKEN"
 ```
 
+### `POST /api/goals`
+
+Create a goal linked to one of the signed-in user's active habits. Progress and status are derived immediately from that habit's effective logs, so the response uses the same shape as `GET /api/goals`. Protected endpoint.
+
+**Headers**
+
+| Name | Required | Value |
+| --- | --- | --- |
+| `Authorization` | yes* | `Bearer <token>` from `POST /api/auth/login` |
+
+\* The `habit_shaper_session` cookie is accepted as an alternative.
+
+**Query parameters:** none.
+
+**Sample payload**
+
+```json
+{
+  "habitId": "9",
+  "metric": "streak_days",
+  "targetValue": 20,
+  "period": "overall",
+  "startDate": "2026-11-01",
+  "endDate": null
+}
+```
+
+**Payload fields**
+
+| Name | Required | Values | Description |
+| --- | --- | --- | --- |
+| `habitId` | yes | numeric id (string or number) | Habit to track; must be active and owned by the user. |
+| `metric` | yes | `streak_days`, `weekly_rate`, `total_days`, `max_relapses` | What the goal measures. |
+| `targetValue` | yes | positive integer | Target for `metric`; max `100` for `weekly_rate`. |
+| `period` | yes | `weekly`, `monthly`, `overall` | Reporting period. |
+| `startDate` | yes | `YYYY-MM-DD` | First tracked day. |
+| `endDate` | no | `YYYY-MM-DD` or `null` | Last tracked day; defaults to `null`. Cannot be before `startDate`. |
+
+`name` is generated from `metric` and `targetValue`; it is not accepted in the payload.
+
+**Success — `201 Created`**
+
+```json
+{
+  "data": {
+    "goal": {
+      "id": "13",
+      "habitId": "9",
+      "habitName": "Morning meditation",
+      "name": "20-day streak",
+      "metric": "streak_days",
+      "targetValue": 20,
+      "period": "overall",
+      "startDate": "2026-11-01",
+      "endDate": null,
+      "progress": 12,
+      "status": "active"
+    }
+  }
+}
+```
+
+**Errors**
+
+`400 Bad Request` — validation failure:
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Invalid goal payload",
+    "fieldErrors": { "targetValue": "Weekly rate target cannot exceed 100" }
+  }
+}
+```
+
+`401 Unauthorized` — missing, invalid, or expired token. `404 Not Found` — the habit does not exist, belongs to another user, or is archived:
+
+```json
+{
+  "error": { "code": "NOT_FOUND", "message": "Habit not found" }
+}
+```
+
+**Sample curl**
+
+```bash
+TOKEN='paste data.session.token from login'
+
+curl -i -X POST http://localhost:3000/api/goals \
+  -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"habitId":"9","metric":"streak_days","targetValue":20,"period":"overall","startDate":"2026-11-01"}'
+```
+
 ## Planned endpoints
 
 Use `curl -b cookies.txt` or `-H "Authorization: Bearer $TOKEN"` for all of these once logged in.
@@ -909,55 +1004,6 @@ curl -i -b cookies.txt 'http://localhost:3000/api/habits/1/summary?from=2026-11-
 ```
 
 
-
-### `POST /api/goals`
-
-Create a goal linked to a habit owned by the same user.
-
-**Query parameters:** none.
-
-**Sample payload**
-
-```json
-{
-  "habitId": "1",
-  "metric": "streak_days",
-  "targetValue": 20,
-  "period": "overall",
-  "startDate": "2026-11-25",
-  "endDate": null
-}
-```
-
-**Success — `201 Created`**
-
-```json
-{
-  "data": {
-    "goal": {
-      "id": "5",
-      "habitId": "1",
-      "metric": "streak_days",
-      "targetValue": 20,
-      "period": "overall",
-      "startDate": "2026-11-25",
-      "endDate": null,
-      "progress": 0,
-      "status": "active"
-    }
-  }
-}
-```
-
-**Errors:** `400 VALIDATION_ERROR`, `401 UNAUTHORIZED`, `404 NOT_FOUND` if the habit belongs to another user.
-
-**Sample curl**
-
-```bash
-curl -i -b cookies.txt -X POST http://localhost:3000/api/goals \
-  -H 'Content-Type: application/json' \
-  -d '{"habitId":"1","metric":"streak_days","targetValue":20,"period":"overall","startDate":"2026-11-25","endDate":null}'
-```
 
 ### `PATCH /api/goals/:id`
 

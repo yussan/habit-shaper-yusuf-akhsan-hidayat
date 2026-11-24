@@ -83,7 +83,7 @@ habit-shaper/
 │   ├── auth.route.ts            # POST /api/auth/login
 │   ├── habits.route.ts          # GET, POST, PATCH, DELETE /api/habits
 │   ├── dashboard.route.ts       # GET /api/dashboard
-│   └── goals.route.ts           # GET /api/goals
+│   └── goals.route.ts           # GET, POST /api/goals
 ├── handlers/                    # request validation, orchestration, HTTP responses
 │   ├── auth.handler.ts
 │   ├── habit.handler.ts
@@ -209,7 +209,7 @@ See [api.md](./api.md) for the full request/response contract, payload examples,
 
 Request bodies are validated with Zod schemas; responses use a consistent `{ data }` / `{ error: { code, message } }` envelope. Every query is scoped by the authenticated `user_id` — an ID belonging to another user returns `404`, never `403` with details.
 
-Endpoints follow four layers: `routes/` registers the Fastify path, `handlers/` validates input and shapes the response, `repositories/` owns Prisma queries, and `models/` defines database shapes plus safe DTOs (e.g. BigInt ids become strings). Pure derivation helpers live in `domain/`. Protected routes use `middlewares/auth.middleware.ts` to resolve a Bearer token or session cookie to `request.authUser`. `POST /api/auth/login`, `GET`/`POST`/`PATCH`/`DELETE /api/habits`, `GET /api/dashboard`, and `GET /api/goals` are implemented in this style; the remaining endpoints are still planned.
+Endpoints follow four layers: `routes/` registers the Fastify path, `handlers/` validates input and shapes the response, `repositories/` owns Prisma queries, and `models/` defines database shapes plus safe DTOs (e.g. BigInt ids become strings). Pure derivation helpers live in `domain/`. Protected routes use `middlewares/auth.middleware.ts` to resolve a Bearer token or session cookie to `request.authUser`. `POST /api/auth/login`, `GET`/`POST`/`PATCH`/`DELETE /api/habits`, `GET /api/dashboard`, and `GET`/`POST /api/goals` are implemented in this style; the remaining endpoints are still planned.
 
 ## 8. Streak & Summary Rules
 
@@ -261,7 +261,7 @@ Secrets are injected at runtime via environment variables documented in `.env.ex
 
 ## 12. Current State & Adoption Path
 
-The repository is the `@fastify/react` starter scaffold converted to TypeScript. The static UI is in place (`/`, `/register`, `/me`, `/habits`, `/habits/:id`, `/goals`) with shared components in `client/components/`, demo data in `client/data/`, and Zod validation in `client/schemas/`. Prisma 7 is installed and configured for MySQL (`prisma/schema.prisma`, `prisma7.config.ts`, `lib/prisma.ts`) with its client generated locally, migrations applied, and demo data seeded. `POST /api/auth/login` is implemented with bcrypt verification, an `HttpOnly` session cookie, and a raw Bearer token in the response. `GET`/`POST`/`PATCH`/`DELETE /api/habits` are implemented with Bearer/cookie auth, `page`/`limit` pagination, and Zod-validated create/update; delete is a soft archive. `GET /api/dashboard` returns derived streaks, weekly rate, and the week chart in one response, excluding habits. `GET /api/goals` returns goals with derived progress/status and supports `habitId`/`status` filters; goal writes are still planned. The in-memory `todoList` sample endpoints remain. Register/logout, the remaining API endpoints, SSR `getData`, and Docker setup are still pending. The SSR monolith described in this document is the intended shape — it is **not** being replaced by a separate SPA + API deployment.
+The repository is the `@fastify/react` starter scaffold converted to TypeScript. The static UI is in place (`/`, `/register`, `/me`, `/habits`, `/habits/:id`, `/goals`) with shared components in `client/components/`, demo data in `client/data/`, and Zod validation in `client/schemas/`. Prisma 7 is installed and configured for MySQL (`prisma/schema.prisma`, `prisma7.config.ts`, `lib/prisma.ts`) with its client generated locally, migrations applied, and demo data seeded. `POST /api/auth/login` is implemented with bcrypt verification, an `HttpOnly` session cookie, and a raw Bearer token in the response. `GET`/`POST`/`PATCH`/`DELETE /api/habits` are implemented with Bearer/cookie auth, `page`/`limit` pagination, and Zod-validated create/update; delete is a soft archive. `GET /api/dashboard` returns derived streaks, weekly rate, and the week chart in one response, excluding habits. `GET`/`POST /api/goals` list goals with derived progress/status (`habitId`/`status` filters) and create goals after validating ownership of an active habit. Goal update/delete are still planned. The in-memory `todoList` sample endpoints remain. Register/logout, the remaining API endpoints, SSR `getData`, and Docker setup are still pending. The SSR monolith described in this document is the intended shape — it is **not** being replaced by a separate SPA + API deployment.
 
 Steps to reach the target architecture:
 
