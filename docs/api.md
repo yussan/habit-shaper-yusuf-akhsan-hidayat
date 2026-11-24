@@ -2,13 +2,13 @@
 
 HTTP contract for the Fastify API mounted under `/api`. All examples use the local development server at `http://localhost:3000`.
 
-> **Status:** `POST /api/auth/login`, `GET /api/habits`, and `GET /api/dashboard` are implemented. The other endpoints below are the planned v1 contract and are labelled **Planned**; their payloads and responses show the intended shape.
+> **Status:** `POST /api/auth/login`, `GET`/`POST /api/habits`, `GET /api/dashboard`, and `GET /api/goals` are implemented. The other endpoints below are the planned v1 contract and are labelled **Planned**; their payloads and responses show the intended shape.
 
 ## Conventions
 
 - **Content type:** `application/json` for requests and responses.
 - **Base URL:** `http://localhost:3000` in development.
-- **Authentication:** protected endpoints accept `Authorization: Bearer <token>` from login, or the equivalent `habit_shaper_session` cookie. `GET /api/habits` and `GET /api/dashboard` are the implemented protected endpoints; the rest are still planned.
+- **Authentication:** protected endpoints accept `Authorization: Bearer <token>` from login, or the equivalent `habit_shaper_session` cookie. `GET`/`POST /api/habits`, `GET /api/dashboard`, and `GET /api/goals` are the implemented protected endpoints; the rest are still planned.
 - **Envelope:**
   - Success: `{ "data": ... }`
   - Error: `{ "error": { "code": "...", "message": "...", "fieldErrors"? } }`
@@ -322,6 +322,200 @@ curl -i -H "Authorization: Bearer $TOKEN" \
   'http://localhost:3000/api/dashboard?date=2026-11-24'
 ```
 
+### `GET /api/goals`
+
+List goals with progress and status derived from the linked habit's effective logs. Protected endpoint. Goal creation, update, and deletion are still planned, so this is currently read-only.
+
+**Headers**
+
+| Name | Required | Value |
+| --- | --- | --- |
+| `Authorization` | yes* | `Bearer <token>` from `POST /api/auth/login` |
+
+\* The `habit_shaper_session` cookie is accepted as an alternative.
+
+**Query parameters**
+
+| Name | Required | Values | Description |
+| --- | --- | --- | --- |
+| `habitId` | no | numeric habit id | Only goals linked to this habit. |
+| `status` | no | `active`, `achieved`, `missed` | Filter by derived status. |
+
+**Success — `200 OK`**
+
+```json
+{
+  "data": {
+    "goals": [
+      {
+        "id": "12",
+        "habitId": "12",
+        "habitName": "No doomscrolling",
+        "name": "4 clean days",
+        "metric": "streak_days",
+        "targetValue": 4,
+        "period": "monthly",
+        "startDate": "2026-11-01",
+        "endDate": "2026-11-30",
+        "progress": 4,
+        "status": "achieved"
+      },
+      {
+        "id": "11",
+        "habitId": "9",
+        "habitName": "Morning meditation",
+        "name": "80% weekly completion",
+        "metric": "weekly_rate",
+        "targetValue": 80,
+        "period": "weekly",
+        "startDate": "2026-11-23",
+        "endDate": "2026-11-29",
+        "progress": 100,
+        "status": "achieved"
+      },
+      {
+        "id": "10",
+        "habitId": "10",
+        "habitName": "Read 20 pages",
+        "name": "30 days logged",
+        "metric": "total_days",
+        "targetValue": 30,
+        "period": "monthly",
+        "startDate": "2026-11-01",
+        "endDate": "2026-11-30",
+        "progress": 6,
+        "status": "active"
+      }
+    ]
+  }
+}
+```
+
+Only three goals are shown above for brevity; the seeded demo user currently has four.
+
+**Field notes**
+
+- `name` is generated from `metric` and `targetValue` because the `goals` table has no display-name column.
+- `metric: streak_days` → current streak of the linked habit; `weekly_rate` → this ISO week's rate for that habit; `total_days` → successful habit-days between `startDate` and `endDate`/today; `max_relapses` → active relapse days in the same range.
+- `status` is `achieved` when the target is met (`progress <= targetValue` for `max_relapses`, otherwise `progress >= targetValue`), then `missed` if `endDate` has passed, otherwise `active`.
+- Progress reads effective log state, so a `remove` event undoes the matching `add`. Unscheduled days are skipped.
+
+**Errors**
+
+`401 Unauthorized` — missing, invalid, or expired token:
+
+```json
+{
+  "error": { "code": "UNAUTHORIZED", "message": "Sign in required" }
+}
+```
+
+`400 Bad Request` — invalid filter:
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Invalid query parameters",
+    "fieldErrors": {
+      "status": "Invalid option: expected one of \"active\"|\"achieved\"|\"missed\""
+    }
+  }
+}
+```
+
+**Sample curl**
+
+```bash
+TOKEN='paste data.session.token from login'
+
+curl -i -H "Authorization: Bearer $TOKEN" \
+  'http://localhost:3000/api/goals?status=achieved'
+```
+
+### `POST /api/habits`
+
+Create an active habit for the signed-in user. Protected endpoint.
+
+**Headers**
+
+| Name | Required | Value |
+| --- | --- | --- |
+| `Authorization` | yes* | `Bearer <token>` from `POST /api/auth/login` |
+
+\* The `habit_shaper_session` cookie is accepted as an alternative.
+
+**Query parameters:** none.
+
+**Sample payload**
+
+```json
+{
+  "name": "Learn Mandarin",
+  "type": "build",
+  "schedule": { "kind": "weekdays", "days": [1, 3, 5] },
+  "description": "Practice for 15 minutes",
+  "color": "#8b5cf6"
+}
+```
+
+`schedule` also accepts the form-friendly shorthands `"daily"` and `"weekdays"` (Monday–Friday). The stored value is always `{ "kind": "daily" }` or `{ "kind": "weekdays", "days": [...] }`. `description` and `color` are optional; `color` must be a 6-digit hex value.
+
+**Success — `201 Created`**
+
+```json
+{
+  "data": {
+    "habit": {
+      "id": "13",
+      "name": "Learn Mandarin",
+      "type": "build",
+      "schedule": { "kind": "weekdays", "days": [1, 3, 5] },
+      "description": "Practice for 15 minutes",
+      "color": "#8b5cf6",
+      "archivedAt": null,
+      "createdAt": "2026-11-24T21:25:14.000Z"
+    }
+  }
+}
+```
+
+**Errors**
+
+`400 Bad Request` — validation failure:
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Invalid habit payload",
+    "fieldErrors": {
+      "name": "Habit name is required",
+      "color": "Use a 6-digit hex color, e.g. #06b6d4"
+    }
+  }
+}
+```
+
+`401 Unauthorized` — missing, invalid, or expired token:
+
+```json
+{
+  "error": { "code": "UNAUTHORIZED", "message": "Sign in required" }
+}
+```
+
+**Sample curl**
+
+```bash
+TOKEN='paste data.session.token from login'
+
+curl -i -X POST http://localhost:3000/api/habits \
+  -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Learn Mandarin","type":"build","schedule":{"kind":"weekdays","days":[1,3,5]},"color":"#8b5cf6"}'
+```
+
 ## Planned endpoints
 
 Use `curl -b cookies.txt` or `-H "Authorization: Bearer $TOKEN"` for all of these once logged in.
@@ -387,52 +581,6 @@ End the current session. Requires authentication.
 
 ```bash
 curl -i -b cookies.txt -X POST http://localhost:3000/api/auth/logout
-```
-
-### `POST /api/habits`
-
-Create a habit.
-
-**Query parameters:** none.
-
-**Sample payload**
-
-```json
-{
-  "name": "Learn Mandarin",
-  "type": "build",
-  "schedule": { "kind": "weekdays", "days": [1, 3, 5] },
-  "description": "Practice for 15 minutes",
-  "color": "#8b5cf6"
-}
-```
-
-**Success — `201 Created`**
-
-```json
-{
-  "data": {
-    "habit": {
-      "id": "5",
-      "name": "Learn Mandarin",
-      "type": "build",
-      "schedule": { "kind": "weekdays", "days": [1, 3, 5] },
-      "description": "Practice for 15 minutes",
-      "color": "#8b5cf6",
-      "archivedAt": null
-    }
-  }
-}
-```
-
-**Errors:** `400 VALIDATION_ERROR`, `401 UNAUTHORIZED`.
-
-**Sample curl**
-
-```bash
-curl -i -b cookies.txt -X POST http://localhost:3000/api/habits \
-  -H 'Content-Type: application/json' \
-  -d '{"name":"Learn Mandarin","type":"build","schedule":{"kind":"weekdays","days":[1,3,5]},"color":"#8b5cf6"}'
 ```
 
 ### `GET /api/habits/:id`
@@ -689,47 +837,7 @@ For a `break` habit, `active` means "clean" and a relapse sets it to `false`.
 curl -i -b cookies.txt 'http://localhost:3000/api/habits/1/summary?from=2026-11-23&to=2026-11-29'
 ```
 
-### `GET /api/goals`
 
-List goals with derived progress and status.
-
-**Query parameters**
-
-| Name | Required | Values | Description |
-| --- | --- | --- | --- |
-| `habitId` | no | habit id | Filter goals linked to one habit. |
-| `status` | no | `active`, `achieved`, `missed`, `archived` | Filter by derived status. |
-
-**Success — `200 OK`**
-
-```json
-{
-  "data": {
-    "goals": [
-      {
-        "id": "1",
-        "habitId": "1",
-        "habitName": "Morning meditation",
-        "metric": "streak_days",
-        "targetValue": 20,
-        "period": "overall",
-        "startDate": "2026-10-26",
-        "endDate": null,
-        "progress": 12,
-        "status": "active"
-      }
-    ]
-  }
-}
-```
-
-**Errors:** `400 VALIDATION_ERROR`, `401 UNAUTHORIZED`.
-
-**Sample curl**
-
-```bash
-curl -i -b cookies.txt 'http://localhost:3000/api/goals?status=active'
-```
 
 ### `POST /api/goals`
 

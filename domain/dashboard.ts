@@ -1,110 +1,25 @@
-import {
-  DASHBOARD_LOG_LOOKBACK_DAYS,
-  type DashboardData,
-  type DashboardHabitRecord,
-  type DashboardLogRecord,
-  type DashboardWeekDay,
-  type DashboardWeekDayState,
-  type ScheduleRule,
+import type {
+  DashboardData,
+  DashboardHabitRecord,
+  DashboardWeekDay,
+  DashboardWeekDayState,
 } from '../models/dashboard.model'
 import { addDays, isoWeekday, startOfIsoWeek, toDateKey } from './dates'
+import {
+  currentStreak,
+  isDaySuccessful,
+  isScheduled,
+  prepareHabits,
+} from './habit-days'
 
 const WEEKDAY_LABELS = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
-
-function parseSchedule(value: unknown): ScheduleRule {
-  if (value && typeof value === 'object' && !Array.isArray(value)) {
-    const raw = value as Record<string, unknown>
-
-    if (raw.kind === 'daily') return { kind: 'daily' }
-
-    if (raw.kind === 'weekdays' && Array.isArray(raw.days)) {
-      return {
-        kind: 'weekdays',
-        days: raw.days.filter(
-          (day): day is number =>
-            typeof day === 'number' && Number.isInteger(day) && day >= 1 && day <= 7,
-        ),
-      }
-    }
-  }
-
-  return { kind: 'daily' }
-}
-
-function effectiveActiveKeys(habit: DashboardHabitRecord): Set<string> {
-  const latest = new Map<string, DashboardLogRecord>()
-
-  for (const log of habit.logs) {
-    const key = `${toDateKey(log.date)}:${log.kind}`
-    const current = latest.get(key)
-    const isNewer =
-      !current ||
-      log.createdAt.getTime() > current.createdAt.getTime() ||
-      (log.createdAt.getTime() === current.createdAt.getTime() && log.id > current.id)
-
-    if (isNewer) latest.set(key, log)
-  }
-
-  return new Set(
-    [...latest.entries()].filter(([, log]) => log.action === 'add').map(([key]) => key),
-  )
-}
-
-function isScheduled(rule: ScheduleRule, date: Date): boolean {
-  if (rule.kind === 'daily') return true
-  return rule.days.includes(isoWeekday(date))
-}
-
-function isDaySuccessful(
-  habit: DashboardHabitRecord,
-  activeKeys: Set<string>,
-  date: Date,
-): boolean {
-  const kind = habit.type === 'build' ? 'completion' : 'relapse'
-  const hasActiveEvent = activeKeys.has(`${toDateKey(date)}:${kind}`)
-
-  return habit.type === 'build' ? hasActiveEvent : !hasActiveEvent
-}
-
-function currentStreak(
-  habit: DashboardHabitRecord,
-  rule: ScheduleRule,
-  activeKeys: Set<string>,
-  today: Date,
-): number {
-  const lookbackStart = addDays(today, -DASHBOARD_LOG_LOOKBACK_DAYS)
-  let cursor = today
-
-  // Build habits may still be pending today; a relapse today ends a clean streak.
-  if (isScheduled(rule, cursor) && !isDaySuccessful(habit, activeKeys, cursor)) {
-    cursor = addDays(cursor, -1)
-  }
-
-  let streak = 0
-
-  while (cursor.getTime() >= lookbackStart.getTime()) {
-    if (isScheduled(rule, cursor)) {
-      if (!isDaySuccessful(habit, activeKeys, cursor)) break
-      streak += 1
-    }
-
-    cursor = addDays(cursor, -1)
-  }
-
-  return streak
-}
 
 export function buildDashboardData(
   habits: DashboardHabitRecord[],
   today: Date,
   timezone: string,
 ): DashboardData {
-  const prepared = habits.map((habit) => ({
-    habit,
-    rule: parseSchedule(habit.schedule),
-    activeKeys: effectiveActiveKeys(habit),
-  }))
-
+  const prepared = prepareHabits(habits)
   const weekStart = startOfIsoWeek(today)
   const weekEnd = addDays(weekStart, 6)
 
@@ -149,14 +64,14 @@ export function buildDashboardData(
     0,
     ...prepared
       .filter(({ habit }) => habit.type === 'build')
-      .map(({ habit, rule, activeKeys }) => currentStreak(habit, rule, activeKeys, today)),
+      .map((entry) => currentStreak(entry, today)),
   )
 
   const cleanStreak = Math.max(
     0,
     ...prepared
       .filter(({ habit }) => habit.type === 'break')
-      .map(({ habit, rule, activeKeys }) => currentStreak(habit, rule, activeKeys, today)),
+      .map((entry) => currentStreak(entry, today)),
   )
 
   return {

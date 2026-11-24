@@ -129,31 +129,7 @@ During `pnpm dev`, migrations are skipped by default so UI work does not require
 
 ### API
 
-`POST /api/auth/login` is available. Send JSON with `email` and `password`; a successful response sets an `HttpOnly` session cookie and returns the raw token plus the public user:
-
-```bash
-curl -i -X POST http://localhost:3000/api/auth/login \
-  -H 'Content-Type: application/json' \
-  -d '{"email":"demo@habitshaper.test","password":"password123"}'
-```
-
-`GET /api/habits` is protected. Send the returned token as a Bearer header and use `page`/`limit` for load-more pagination:
-
-```bash
-TOKEN='paste data.session.token from login'
-
-curl -i -H "Authorization: Bearer $TOKEN" \
-  'http://localhost:3000/api/habits?page=1&limit=20'
-```
-
-`GET /api/dashboard` returns the summary cards and weekly chart in one response. It deliberately omits habits — use `GET /api/habits` for those:
-
-```bash
-curl -i -H "Authorization: Bearer $TOKEN" \
-  'http://localhost:3000/api/dashboard'
-```
-
-These endpoints are split into `routes/`, `handlers/`, `repositories/`, and `models/`; pure streak/date math lives in `domain/`, and auth resolution lives in `middlewares/`. Register/logout and the remaining habit/goal APIs are still planned.
+See the [API reference](docs/api.md) for endpoints, payloads, query parameters, responses, and curl examples.
 
 ### Containerized run (planned)
 

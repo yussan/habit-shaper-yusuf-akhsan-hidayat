@@ -5,6 +5,7 @@ import { runMigrations, shouldRunMigrationsOnStartup } from './lib/migrate'
 import authRoutes from './routes/auth.route'
 import habitRoutes from './routes/habits.route'
 import dashboardRoutes from './routes/dashboard.route'
+import goalRoutes from './routes/goals.route'
 
 if (shouldRunMigrationsOnStartup()) {
   runMigrations()
@@ -21,6 +22,7 @@ const server = Fastify({
 await server.register(authRoutes)
 await server.register(habitRoutes)
 await server.register(dashboardRoutes)
+await server.register(goalRoutes)
 
 await server.register(FastifyVite, {
   root: import.meta.dirname,
