@@ -81,7 +81,7 @@ habit-shaper/
 │   └── migrate.ts               # prisma migrate deploy runner used at startup
 ├── routes/                      # Fastify route registration only
 │   ├── auth.route.ts            # POST /api/auth/login
-│   ├── habits.route.ts          # GET, POST, PATCH, DELETE /api/habits
+│   ├── habits.route.ts          # GET (list/by id), POST, PATCH, DELETE /api/habits
 │   ├── dashboard.route.ts       # GET /api/dashboard
 │   └── goals.route.ts           # GET, POST, PATCH, DELETE /api/goals
 ├── handlers/                    # request validation, orchestration, HTTP responses
@@ -209,7 +209,7 @@ See [api.md](./api.md) for the full request/response contract, payload examples,
 
 Request bodies are validated with Zod schemas; responses use a consistent `{ data }` / `{ error: { code, message } }` envelope. Every query is scoped by the authenticated `user_id` — an ID belonging to another user returns `404`, never `403` with details.
 
-Endpoints follow four layers: `routes/` registers the Fastify path, `handlers/` validates input and shapes the response, `repositories/` owns Prisma queries, and `models/` defines database shapes plus safe DTOs (e.g. BigInt ids become strings). Pure derivation helpers live in `domain/`. Protected routes use `middlewares/auth.middleware.ts` to resolve a Bearer token or session cookie to `request.authUser`. `POST /api/auth/login`, `GET`/`POST`/`PATCH`/`DELETE /api/habits`, `GET /api/dashboard`, and `GET`/`POST`/`PATCH`/`DELETE /api/goals` are implemented in this style; the remaining endpoints are still planned.
+Endpoints follow four layers: `routes/` registers the Fastify path, `handlers/` validates input and shapes the response, `repositories/` owns Prisma queries, and `models/` defines database shapes plus safe DTOs (e.g. BigInt ids become strings). Pure derivation helpers live in `domain/`. Protected routes use `middlewares/auth.middleware.ts` to resolve a Bearer token or session cookie to `request.authUser`. `POST /api/auth/login`, `GET` (list/by id), `POST`, `PATCH`, and `DELETE /api/habits`, `GET /api/dashboard`, and `GET`/`POST`/`PATCH`/`DELETE /api/goals` are implemented in this style; the remaining endpoints are still planned.
 
 ## 8. Streak & Summary Rules
 

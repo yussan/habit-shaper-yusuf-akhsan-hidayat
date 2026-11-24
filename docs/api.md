@@ -872,6 +872,78 @@ curl -i -X DELETE http://localhost:3000/api/goals/13 \
   -H "Authorization: Bearer $TOKEN"
 ```
 
+### `GET /api/habits/:id`
+
+Read one active habit. Useful for pre-filling an edit form. Protected endpoint. The response shape matches the `habits[]` entries from `GET /api/habits` and the result of `PATCH /api/habits/:id`.
+
+**Headers**
+
+| Name | Required | Value |
+| --- | --- | --- |
+| `Authorization` | yes* | `Bearer <token>` from `POST /api/auth/login` |
+
+\* The `habit_shaper_session` cookie is accepted as an alternative.
+
+**Path parameters**
+
+| Name | Required | Format |
+| --- | --- | --- |
+| `id` | yes | numeric habit id |
+
+**Query parameters:** none.
+
+**Success — `200 OK`**
+
+```json
+{
+  "data": {
+    "habit": {
+      "id": "9",
+      "name": "Morning meditation",
+      "type": "build",
+      "schedule": { "kind": "daily" },
+      "description": "Ten quiet minutes before checking the phone.",
+      "color": "#06b6d4",
+      "archivedAt": null,
+      "createdAt": "2026-11-24T20:28:53.000Z"
+    }
+  }
+}
+```
+
+Archived habits are not returned and are treated as `404`.
+
+**Errors**
+
+`400 Bad Request` — invalid id:
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Invalid habit id",
+    "fieldErrors": { "id": "Use a numeric habit id" }
+  }
+}
+```
+
+`401 Unauthorized` — missing, invalid, or expired token. `404 Not Found` — the habit does not exist, belongs to another user, or is archived:
+
+```json
+{
+  "error": { "code": "NOT_FOUND", "message": "Habit not found" }
+}
+```
+
+**Sample curl**
+
+```bash
+TOKEN='paste data.session.token from login'
+
+curl -i -H "Authorization: Bearer $TOKEN" \
+  http://localhost:3000/api/habits/9
+```
+
 ## Planned endpoints
 
 Use `curl -b cookies.txt` or `-H "Authorization: Bearer $TOKEN"` for all of these once logged in.
@@ -937,36 +1009,6 @@ End the current session. Requires authentication.
 
 ```bash
 curl -i -b cookies.txt -X POST http://localhost:3000/api/auth/logout
-```
-
-### `GET /api/habits/:id`
-
-Read one habit.
-
-**Query parameters:** none.
-
-**Success — `200 OK`**
-
-```json
-{
-  "data": {
-    "habit": {
-      "id": "1",
-      "name": "Morning meditation",
-      "type": "build",
-      "schedule": { "kind": "daily" },
-      "currentStreak": 12
-    }
-  }
-}
-```
-
-**Errors:** `401 UNAUTHORIZED`, `404 NOT_FOUND`.
-
-**Sample curl**
-
-```bash
-curl -i -b cookies.txt http://localhost:3000/api/habits/1
 ```
 
 ### `POST /api/habits/:id/check-ins`
