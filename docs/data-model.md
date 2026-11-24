@@ -127,6 +127,6 @@ Because these are derived, simultaneous writes cannot corrupt a stored counter. 
 
 ## 6. Migration notes
 
-- Migrations live in `migrations/` as ordered, forward-only SQL files and run automatically before the server accepts traffic.
-- Start with one migration creating all five tables and enums; later migrations add indexes or columns, never rewrite history in place.
+- Migrations are managed by Prisma Migrate and live in `prisma/migrations/` as ordered, forward-only history; `prisma migrate deploy` runs before the server accepts traffic.
+- The initial Prisma schema already declares all five tables and enums; generate the first migration with `pnpm db:migrate --name init` once MySQL is reachable.
 - A migration smoke test must run against an empty MySQL instance in CI and on container startup.

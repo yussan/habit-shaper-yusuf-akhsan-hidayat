@@ -40,7 +40,8 @@ The project is written in **TypeScript** (`.ts` / `.tsx`) with strict type check
 | State | Valtio proxy state, seeded on the server and hydrated on the client |
 | Validation | Zod for API request/response schemas |
 | Database | MySQL 8 — users, habits, daily logs, goals, sessions |
-| Migrations | SQL migrations in `migrations/`, applied automatically on startup |
+| Persistence | Prisma ORM 7 with the MariaDB driver adapter for MySQL |
+| Migrations | Prisma Migrate in `prisma/migrations/`, applied with `prisma migrate deploy` on startup |
 | Orchestration | Root `compose.yml` with `app` and `mysql` services |
 
 ```mermaid
@@ -52,7 +53,7 @@ flowchart LR
 
 - `app` is the single Node process: Fastify registers `@fastify/vite` with `renderer: '@fastify/react'`, which discovers pages/layouts under `client/` and serves both SSR HTML and hydration assets.
 - API routes are ordinary Fastify plugins mounted under `/api` in the same process, so the browser uses one origin and the session cookie needs no cross-site configuration.
-- `app` depends on `mysql` being healthy, then runs migrations before accepting traffic.
+- `app` depends on `mysql` being healthy, then applies Prisma migrations with `prisma migrate deploy` before accepting traffic.
 - All runtime configuration comes from environment variables declared in `.env.example`; no real `.env` file is committed.
 
 ## 4. Repository Structure
@@ -62,9 +63,16 @@ habit-shaper/
 ├── server.ts                    # Fastify entrypoint: SSR pages + REST API
 ├── vite.config.ts               # Vite used by @fastify/vite (client + SSR builds)
 ├── package.json / pnpm-lock.yaml
-├── .env.example                 # placeholder config; no real .env is committed
+├── .env.example                 # placeholder DATABASE_URL; no real .env is committed
 ├── compose.yml / Dockerfile     # single `docker compose up` (planned)
-├── migrations/                  # schema + seed bootstrap on first boot (planned)
+├── prisma7.config.ts            # Prisma CLI config (loads .env, points to schema/migrations)
+├── prisma/
+│   ├── schema.prisma            # MySQL models matching docs/data-model.md
+│   └── migrations/              # Prisma Migrate history (generated after DB is available)
+├── generated/prisma/            # generated Prisma Client (gitignored; run `pnpm prisma:generate`)
+├── lib/
+│   ├── prisma.ts                # server-only PrismaClient singleton + MariaDB adapter
+│   └── migrate.ts               # prisma migrate deploy runner used at startup
 ├── docs/
 │   ├── requirements.md          # PDF source of truth (read-only)
 │   ├── architecture.md
@@ -108,6 +116,18 @@ Validation lives in `client/schemas/`, one file per domain (`login.ts` and `regi
 - a field-error type for mapping issues to the UI (e.g. `LoginFieldErrors`).
 
 Forms call `schema.safeParse(values)` and map `error.flatten().fieldErrors` to per-field messages with `aria-invalid` / `role="alert"`. Because this is a single SSR monolith, server route handlers can import the same schema from `client/schemas/` to validate request bodies, so client and server rules never drift. If the client is ever split into a separate package, move this directory to a shared workspace and update both import paths.
+
+### Prisma setup
+
+Prisma is configured for MySQL through `prisma/schema.prisma` and `prisma7.config.ts`. The schema mirrors [data-model.md](./data-model.md): snake_case tables via `@@map`, `BIGINT UNSIGNED` IDs, MySQL enums, `Json` schedules, and the `habit_logs` effective-state index. `generated/prisma/` is intentionally gitignored; regenerate it with `pnpm prisma:generate` after cloning or editing the schema.
+
+`lib/prisma.ts` is the only server-side entrypoint: it validates `DATABASE_URL`, creates a `PrismaMariaDb` adapter, and reuses one `PrismaClient` across dev hot reloads. API plugins must import `prisma` from here rather than constructing their own client. Prisma Migrate replaces the earlier plan for hand-written SQL in a root `migrations/` folder; migration history lives in `prisma/migrations/`.
+
+Migration commands:
+
+- `pnpm db:migrate --name init` — create and apply a new migration while developing (requires a running MySQL).
+- `pnpm migrate` / `pnpm db:deploy` — apply committed migrations only; safe for production/startup.
+- `lib/migrate.ts` calls the deploy command at startup when `NODE_ENV=production`, or in development when `RUN_MIGRATIONS=true`. A failed migration aborts server startup before it accepts traffic.
 
 ## 5. Domain Model
 
@@ -207,13 +227,13 @@ Secrets are injected at runtime via environment variables documented in `.env.ex
 
 ## 12. Current State & Adoption Path
 
-The repository is the `@fastify/react` starter scaffold converted to TypeScript. The static UI is in place (`/`, `/register`, `/me`, `/habits`, `/habits/:id`, `/goals`) with shared components in `client/components/`, demo data in `client/data/`, and Zod validation in `client/schemas/`; root `server.ts` still has only the in-memory `todoList` sample endpoint. There is no database, real authentication, persistence, or Docker setup yet. The SSR monolith described in this document is the intended shape — it is **not** being replaced by a separate SPA + API deployment.
+The repository is the `@fastify/react` starter scaffold converted to TypeScript. The static UI is in place (`/`, `/register`, `/me`, `/habits`, `/habits/:id`, `/goals`) with shared components in `client/components/`, demo data in `client/data/`, and Zod validation in `client/schemas/`. Prisma 7 is installed and configured for MySQL (`prisma/schema.prisma`, `prisma7.config.ts`, `lib/prisma.ts`) with its client generated locally; root `server.ts` still has only the in-memory `todoList` sample endpoint. There is no running database, migration history, real authentication, API persistence, or Docker setup yet. The SSR monolith described in this document is the intended shape — it is **not** being replaced by a separate SPA + API deployment.
 
 Steps to reach the target architecture:
 
 1. Expand `.gitignore`, remove the misspelled `docs/architrecture.md` stub, and commit a clean baseline.
 2. TypeScript foundation is in place (`tsconfig.json`, typed Fastify/Vite configs, `pnpm typecheck`).
-3. Add MySQL, ordered migrations, a startup migration runner, and a `plugins/db.ts` pool; remove the in-memory `todoList`.
+3. Add `compose.yml` with MySQL, generate the initial Prisma migration, run `prisma migrate deploy` on startup, inject `lib/prisma.ts` into API plugins, and remove the in-memory `todoList`.
 4. Implement auth, habit, log, and goal API plugins with Zod validation, plus the pure streak/summary module in `domain/`.
 5. Replace the placeholder page with file-based routes for dashboard, habits, and goals; seed Valtio via `client/context.ts` and use route hooks for SSR data.
 6. Add `compose.yml`, `.env.example`, structured logging, integration tests, and CI.

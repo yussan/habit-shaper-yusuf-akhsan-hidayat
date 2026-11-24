@@ -19,8 +19,9 @@ See the [source requirements](docs/requirements.md) and [architecture](docs/arch
 - **Node.js** `^20.19.0` or `>=22.12.0` (developed on Node 22.13.1)
 - **pnpm** 10 or later (`corepack enable` is the easiest way to install it)
 - **Docker + Docker Compose** — required for the final containerized setup (planned; `compose.yml` is not added yet)
+- **MySQL 8** — only needed for migrations and API persistence; the SSR UI still runs without it
 
-No local MySQL instance is needed for the current scaffold.
+Copy `.env.example` to `.env` and adjust `DATABASE_URL` before using database commands.
 
 ## Tech stack
 
@@ -32,7 +33,7 @@ No local MySQL instance is needed for the current scaffold.
 | State | Valtio 2 |
 | Head management | `@unhead/react` |
 | Styling | Tailwind CSS 4, PostCSS |
-| Database | MySQL 8 (planned) |
+| Database | MySQL 8 with Prisma ORM 7 (schema ready, not yet bootstrapped) |
 | Package manager | pnpm |
 
 ## How to run
@@ -74,7 +75,30 @@ pnpm build
 pnpm start
 ```
 
-`pnpm start` sets `NODE_ENV=production` and serves the built assets from `client/dist/` on **http://localhost:3000**.
+`pnpm start` sets `NODE_ENV=production` and serves the built assets from `client/dist/` on **http://localhost:3000**. Production startup runs `prisma migrate deploy` before accepting requests.
+
+### Database and migrations
+
+Prisma is configured for MySQL in `prisma/schema.prisma`. The generated client is gitignored, so regenerate it after cloning or changing the schema:
+
+```bash
+pnpm prisma:generate
+```
+
+With MySQL reachable, create and apply the first migration:
+
+```bash
+pnpm db:migrate --name init
+```
+
+Apply already-committed migrations without creating new ones:
+
+```bash
+pnpm migrate
+# same as: pnpm db:deploy
+```
+
+During `pnpm dev`, migrations are skipped by default so UI work does not require a database. Set `RUN_MIGRATIONS=true` to run them on dev startup too.
 
 ### Containerized run (planned)
 
@@ -88,16 +112,23 @@ The requirements call for a single `docker compose up` from the repository root 
 ├── client/                # Vite root: React pages, layouts, styles
 │   ├── pages/             # File-based routes
 │   ├── layouts/           # Shared layout
-│   ├── components/        # Reusable UI (planned)
+│   ├── components/        # Reusable UI
+│   ├── data/              # Demo data and lookups
+│   ├── schemas/           # Zod validation schemas
 │   └── index.html         # SSR shell
+├── lib/                   # Server-only Prisma client and migration runner
+├── prisma/                # Prisma schema and migration history
+├── generated/prisma/      # Generated client (gitignored)
 ├── types/                 # Ambient TypeScript declarations
+├── .env.example           # Connection string template
+├── prisma7.config.ts      # Prisma CLI config
 ├── server.ts              # Fastify entry point
 ├── vite.config.ts
 ├── tsconfig.json
 └── package.json
 ```
 
-Planned additions: `plugins/` (Fastify API), `domain/` (pure streak logic), `migrations/`, `compose.yml`, and `.env.example`.
+Planned additions: `plugins/` (Fastify API), `domain/` (pure streak logic), and `compose.yml`.
 
 ## Documentation
 

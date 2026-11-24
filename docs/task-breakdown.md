@@ -10,7 +10,7 @@ Implementation checklist for the coding test, ordered so that **all planning is 
 - [x] Write `docs/data-model.md`
 - [x] Write `docs/task-breakdown.md`
 - [x] Set up GitHub Copilot project skills and repo instructions in `.github/`
-- [ ] Finalize §4 Repository Structure in `docs/architecture.md` (currently `WIP`)
+- [x] Finalize §4 Repository Structure in `docs/architecture.md`
 - [ ] Review all three docs against [requirements.md](./requirements.md) (PDF source of truth)
 - [ ] Expand `.gitignore` (`.env*`, logs, `.DS_Store`, coverage)
 - [ ] Rename package from `react-base-starter` to `habit-shaper`
@@ -32,11 +32,15 @@ Implementation checklist for the coding test, ordered so that **all planning is 
 ## Phase 2 — Data layer
 
 - [ ] Add `compose.yml` with `mysql` and `app` services, healthcheck, and volume
-- [ ] Add `.env.example` with all variables from architecture §10
-- [ ] Write the initial migration for all five tables and enums
-- [ ] Add `plugins/db.ts` MySQL pool decoration and a startup migration runner
+- [x] Install Prisma 7, `@prisma/client`, `@prisma/adapter-mariadb`, and `mariadb`
+- [x] Initialize Prisma for MySQL (`prisma/schema.prisma`, `prisma7.config.ts`) and generate the client
+- [x] Define all five tables and enums from `docs/data-model.md` in the Prisma schema
+- [x] Add `.env.example` with `DATABASE_URL` (remaining variables to follow with auth/compose)
+- [x] Add `lib/migrate.ts` runner and `prisma migrate deploy` startup step (production, or `RUN_MIGRATIONS=true` in dev)
+- [ ] Add `lib/prisma.ts`-backed Fastify decoration for API plugins
+- [ ] Generate the initial migration once MySQL is reachable
 - [ ] Remove the in-memory `todoList` and its `PUT`/`DELETE` demo endpoints
-- [ ] Commit: `feat: add MySQL, migrations, and database plugin`
+- [ ] Commit: `feat: add Prisma MySQL schema and database client`
 
 **Exit criteria:** `docker compose up` boots a migrated database and the server connects.
 

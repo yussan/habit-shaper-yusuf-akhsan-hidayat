@@ -1,6 +1,12 @@
 import Fastify from 'fastify'
 import FastifyVite from '@fastify/vite'
 
+import { runMigrations, shouldRunMigrationsOnStartup } from './lib/migrate'
+
+if (shouldRunMigrationsOnStartup()) {
+  runMigrations()
+}
+
 const server = Fastify({
   logger: {
     transport: {
