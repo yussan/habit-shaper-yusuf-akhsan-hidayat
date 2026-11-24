@@ -2,13 +2,13 @@
 
 HTTP contract for the Fastify API mounted under `/api`. All examples use the local development server at `http://localhost:3000`.
 
-> **Status:** `POST /api/auth/login`, `GET`/`POST`/`PATCH`/`DELETE /api/habits`, `GET /api/dashboard`, and `GET`/`POST`/`PATCH`/`DELETE /api/goals` are implemented. The other endpoints below are the planned v1 contract and are labelled **Planned**; their payloads and responses show the intended shape.
+> **Status:** `POST /api/auth/login`, `GET` (list and by id), `POST`, `PATCH`, and `DELETE /api/habits`, `GET /api/dashboard`, and `GET`/`POST`/`PATCH`/`DELETE /api/goals` are implemented. The other endpoints below are the planned v1 contract and are labelled **Planned**; their payloads and responses show the intended shape.
 
 ## Conventions
 
 - **Content type:** `application/json` for requests and responses.
 - **Base URL:** `http://localhost:3000` in development.
-- **Authentication:** protected endpoints accept `Authorization: Bearer <token>` from login, or the equivalent `habit_shaper_session` cookie. `GET`/`POST`/`PATCH`/`DELETE /api/habits`, `GET /api/dashboard`, and `GET`/`POST`/`PATCH`/`DELETE /api/goals` are the implemented protected endpoints; the rest are still planned.
+- **Authentication:** protected endpoints accept `Authorization: Bearer <token>` from login, or the equivalent `habit_shaper_session` cookie. `GET` (list and by id), `POST`, `PATCH`, and `DELETE /api/habits`, `GET /api/dashboard`, and `GET`/`POST`/`PATCH`/`DELETE /api/goals` are the implemented protected endpoints; the rest are still planned.
 - **Envelope:**
   - Success: `{ "data": ... }`
   - Error: `{ "error": { "code": "...", "message": "...", "fieldErrors"? } }`

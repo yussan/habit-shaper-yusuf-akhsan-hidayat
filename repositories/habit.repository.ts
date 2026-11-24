@@ -35,7 +35,7 @@ export async function createHabit(userId: bigint, input: CreateHabitInput) {
   })
 }
 
-function findOwnedActiveHabit(userId: bigint, id: bigint) {
+export function findOwnedActiveHabit(userId: bigint, id: bigint) {
   return prisma.habit.findFirst({ where: { id, userId, archivedAt: null } })
 }
 

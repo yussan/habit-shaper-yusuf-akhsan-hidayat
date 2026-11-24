@@ -10,6 +10,7 @@ import { toPublicHabit } from '../models/habit.model'
 import {
   archiveOwnedHabit,
   createHabit,
+  findOwnedActiveHabit,
   listHabits,
   updateOwnedHabit,
 } from '../repositories/habit.repository'
@@ -110,6 +111,24 @@ export async function createHabitHandler(request: FastifyRequest, reply: Fastify
   const habit = await createHabit(request.authUser.id, parsed.data)
 
   return reply.code(201).send({ data: { habit: toPublicHabit(habit) } })
+}
+
+export async function getHabitHandler(request: FastifyRequest, reply: FastifyReply) {
+  const id = parseHabitId(request, reply)
+
+  if (id === null) return reply
+
+  if (!request.authUser) {
+    return reply.code(401).send({
+      error: { code: 'UNAUTHORIZED', message: 'Sign in required' },
+    })
+  }
+
+  const habit = await findOwnedActiveHabit(request.authUser.id, id)
+
+  if (!habit) return notFound(reply)
+
+  return reply.send({ data: { habit: toPublicHabit(habit) } })
 }
 
 export async function updateHabitHandler(request: FastifyRequest, reply: FastifyReply) {
