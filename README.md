@@ -10,7 +10,7 @@ Habit Shaper supports three core flows:
 - **Break habits** — track clean days (`Day 1`, `Day 2`, …) and reset the streak when a relapse is recorded.
 - **Goals** — add, edit, and remove goals, each linked to a build or break habit.
 
-This repository is being developed as a coding test for Datasaur.ai. The current code is a TypeScript `@fastify/react` monolith: a single Fastify server that serves SSR pages, the REST API, and Vite-built assets. The mobile UI and the first authenticated API endpoints are in place; the remaining habit/goal endpoints are planned in the documentation below.
+This repository is being developed as a coding test for Datasaur.ai. The current code is a TypeScript `@fastify/react` monolith: a single Fastify server that serves SSR pages, the REST API, and Vite-built assets. The mobile UI and the REST API (auth, habits, check-ins/relapses, dashboard, and goals) are implemented.
 
 See the [source requirements](docs/requirements.md) and [architecture](docs/architecture.md) for the full scope and design decisions.
 
@@ -18,7 +18,7 @@ See the [source requirements](docs/requirements.md) and [architecture](docs/arch
 
 - **Node.js** `^20.19.0` or `>=22.12.0` (developed on Node 22.13.1)
 - **pnpm** 10 or later (`corepack enable` is the easiest way to install it)
-- **Docker + Docker Compose** — required for the final containerized setup (planned; `compose.yml` is not added yet)
+- **Docker + Docker Compose** — enough to run the whole stack (`docker compose up --build`)
 - **MySQL 8** — only needed for migrations and API persistence; the SSR UI still runs without it
 
 Copy `.env.example` to `.env` and adjust `DATABASE_URL` before using database commands.
@@ -33,7 +33,7 @@ Copy `.env.example` to `.env` and adjust `DATABASE_URL` before using database co
 | State | Valtio 2 |
 | Head management | `@unhead/react` |
 | Styling | Tailwind CSS 4, PostCSS |
-| Database | MySQL 8 with Prisma ORM 7 (schema ready, not yet bootstrapped) |
+| Database | MySQL 8 with Prisma ORM 7 (migrations and seed ready) |
 | Package manager | pnpm |
 
 ## How to run
@@ -123,7 +123,7 @@ Seeded demo goals
   - 4 clean days: 4 / 4 clean days
 ```
 
-Override the login with `SEED_USER_EMAIL` and `SEED_USER_PASSWORD` in `.env`. Re-running the seed resets the password and replaces all demo habits, logs, and goals so the sample stays consistent. The pages still render their built-in static demo data until the API/SSR data layer is connected.
+Override the login with `SEED_USER_EMAIL` and `SEED_USER_PASSWORD` in `.env`. Re-running the seed resets the password and replaces all demo habits, logs, and goals so the sample stays consistent. The UI reads and writes through the REST API using the HttpOnly session cookie.
 
 During `pnpm dev`, migrations are skipped by default so UI work does not require a database. Set `RUN_MIGRATIONS=true` to run them on dev startup too.
 
@@ -131,9 +131,32 @@ During `pnpm dev`, migrations are skipped by default so UI work does not require
 
 See the [API reference](docs/api.md) for endpoints, payloads, query parameters, responses, and curl examples.
 
-### Containerized run (planned)
+### Docker Compose (recommended)
 
-The requirements call for a single `docker compose up` from the repository root with automatic schema bootstrap. `compose.yml` has not been added yet; once it is, the exact commands will be documented here.
+Docker Compose builds the app, starts MySQL 8, applies migrations, and seeds the demo account on first boot. The Compose project and app container are named `habit-sharper`.
+
+```bash
+docker compose up --build
+```
+
+Open **http://localhost:3000** and sign in with `demo@habitshaper.test` / `password123`.
+
+Optional overrides, set in `.env` before starting Compose:
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `APP_PORT` | `3000` | Host port for the app |
+| `MYSQL_ROOT_PASSWORD` | `habit_shaper` | MySQL root password (use URL-safe characters) |
+| `MYSQL_HOST_PORT` | `3307` | Host port for MySQL; 3307 avoids a local MySQL on 3306 |
+| `SEED_USER_EMAIL` / `SEED_USER_PASSWORD` | demo values | First-boot demo login |
+
+The container app always connects to `mysql://root:<MYSQL_ROOT_PASSWORD>@mysql:3306/habit_sharper`; no local `.env` `DATABASE_URL` is needed inside Docker. Data lives in the `habit-sharper_mysql-data` volume. Restarting keeps your data and skips seeding once any user exists.
+
+```bash
+docker compose down                 # stop the stack
+docker compose down -v              # stop and delete the database volume
+docker compose exec app pnpm db:seed # reset the demo data (destructive)
+```
 
 ## Project structure
 
@@ -157,7 +180,10 @@ The requirements call for a single `docker compose up` from the repository root 
 ├── prisma/                # Prisma schema, seeder, and migration history
 ├── generated/prisma/      # Generated client (gitignored)
 ├── types/                 # Ambient TypeScript declarations
-├── .env.example           # Connection string template
+├── .env.example           # Connection string + Compose overrides template
+├── compose.yml            # MySQL + app stack (port 3000)
+├── Dockerfile             # Production image with migrations and first-boot seed
+├── scripts/               # Docker entrypoint + empty-database check
 ├── prisma7.config.ts      # Prisma CLI config
 ├── server.ts              # Fastify entry point
 ├── vite.config.ts
@@ -165,7 +191,7 @@ The requirements call for a single `docker compose up` from the repository root 
 └── package.json
 ```
 
-Planned additions: `plugins/` (Fastify API), `domain/` (pure streak logic), and `compose.yml`.
+Docker, migrations, and first-boot seeding are wired; the remaining work is tests/CI and SSR `getData`.
 
 ## Documentation
 

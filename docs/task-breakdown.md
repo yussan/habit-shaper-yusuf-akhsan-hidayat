@@ -31,7 +31,7 @@ Implementation checklist for the coding test, ordered so that **all planning is 
 
 ## Phase 2 — Data layer
 
-- [ ] Add `compose.yml` with `mysql` and `app` services, healthcheck, and volume
+- [x] Add `compose.yml` with `mysql` and `app` services, healthcheck, and volume
 - [x] Install Prisma 7, `@prisma/client`, `@prisma/adapter-mariadb`, and `mariadb`
 - [x] Initialize Prisma for MySQL (`prisma/schema.prisma`, `prisma7.config.ts`) and generate the client
 - [x] Define all five tables and enums from `docs/data-model.md` in the Prisma schema
@@ -40,8 +40,8 @@ Implementation checklist for the coding test, ordered so that **all planning is 
 - [ ] Add `lib/prisma.ts`-backed Fastify decoration for API plugins
 - [x] Generate and apply the initial Prisma migration (`prisma/migrations/`)
 - [x] Add `prisma/seed.ts` demo login + habits/logs/goals seeder and configure `prisma db seed`
-- [ ] Remove the in-memory `todoList` and its `PUT`/`DELETE` demo endpoints
-- [ ] Commit: `feat: add Prisma MySQL schema and database client`
+- [x] Remove the in-memory `todoList` and its `PUT`/`DELETE` demo endpoints
+- [x] Commit: `feat: add Prisma MySQL schema and database client`
 
 **Exit criteria:** `docker compose up` boots a migrated database and the server connects.
 
@@ -91,7 +91,7 @@ Implementation checklist for the coding test, ordered so that **all planning is 
 - [x] `client/layouts/dashboard.tsx`: app variant of `MobileShell` for `/me`
 - [x] `client/pages/index.tsx`: sign-in page (kept at `/`)
 - [x] `client/schemas/login.ts`: Zod schema for login (required email/password, email format) with per-field errors
-- [x] `client/pages/me.tsx`: dashboard wired to `GET /api/dashboard` and `GET /api/habits`, with API-backed Done toggles
+- [x] `client/pages/me.tsx`: dashboard wired to `GET /api/dashboard` and `GET /api/habits`, limited to 3 habits, with API-backed Done toggles
 - [x] `client/components/form/TextField.tsx`: reusable text field with optional Zod error display
 - [x] `client/schemas/register.ts`: Zod schema for registration (required fields, email format, min password length, matching confirmation)
 - [x] `client/components/form/SelectField.tsx`: select styled to match `TextField`, used by habit forms

@@ -64,7 +64,7 @@ habit-shaper/
 ├── vite.config.ts               # Vite used by @fastify/vite (client + SSR builds)
 ├── package.json / pnpm-lock.yaml
 ├── .env.example                 # placeholder DATABASE_URL; no real .env is committed
-├── compose.yml / Dockerfile     # single `docker compose up` (planned)
+├── compose.yml / Dockerfile     # single `docker compose up` (MySQL + app)
 ├── prisma7.config.ts            # Prisma CLI config (loads .env, points to schema/migrations)
 ├── prisma/
 │   ├── schema.prisma            # MySQL models matching docs/data-model.md
@@ -261,16 +261,16 @@ Secrets are injected at runtime via environment variables documented in `.env.ex
 
 ## 12. Current State & Adoption Path
 
-The repository is the `@fastify/react` starter scaffold converted to TypeScript. The static UI is in place (`/`, `/register`, `/me`, `/habits`, `/habits/:id`, `/goals`) with shared components in `client/components/`, demo data in `client/data/`, and Zod validation in `client/schemas/`. Prisma 7 is installed and configured for MySQL (`prisma/schema.prisma`, `prisma7.config.ts`, `lib/prisma.ts`) with its client generated locally, migrations applied, and demo data seeded. `POST /api/auth/register`, `POST /api/auth/login`, and `POST /api/auth/logout` are implemented with bcrypt hashing, an `HttpOnly` session cookie, and a raw Bearer token in the login response; registration has no email verification step. `GET` (list/by id), `POST`, `PATCH`, and `DELETE /api/habits` are implemented with Bearer/cookie auth, `page`/`limit` pagination, a single-habit read for edit forms, and Zod-validated create/update; delete is a soft archive. `GET /api/dashboard` returns derived streaks, weekly rate, and the week chart in one response, excluding habits. `GET`/`POST`/`PATCH`/`DELETE /api/goals` list goals with derived progress/status (`habitId`/`status` filters), create and update goals after validating ownership of an active habit, and hard-delete goals. The in-memory `todoList` sample endpoints remain. The remaining API endpoints, SSR `getData`, and Docker setup are still pending. The SSR monolith described in this document is the intended shape — it is **not** being replaced by a separate SPA + API deployment.
+The repository is the `@fastify/react` starter scaffold converted to TypeScript. The static UI is in place (`/`, `/register`, `/me`, `/habits`, `/habits/:id`, `/goals`) with shared components in `client/components/`, demo data in `client/data/`, and Zod validation in `client/schemas/`. Prisma 7 is installed and configured for MySQL (`prisma/schema.prisma`, `prisma7.config.ts`, `lib/prisma.ts`) with its client generated locally, migrations applied, and demo data seeded. `POST /api/auth/register`, `POST /api/auth/login`, and `POST /api/auth/logout` are implemented with bcrypt hashing, an `HttpOnly` session cookie, and a raw Bearer token in the login response; registration has no email verification step. `GET` (list/by id), `POST`, `PATCH`, and `DELETE /api/habits` are implemented with Bearer/cookie auth, `page`/`limit` pagination, a single-habit read for edit forms, and Zod-validated create/update; delete is a soft archive. `GET /api/dashboard` returns derived streaks, weekly rate, and the week chart in one response, excluding habits. `GET`/`POST`/`PATCH`/`DELETE /api/goals` list goals with derived progress/status (`habitId`/`status` filters), create and update goals after validating ownership of an active habit, and hard-delete goals. The in-memory `todoList` sample endpoints remain. Habit check-ins/relapses and the Docker Compose setup are implemented; SSR `getData` is still pending. The SSR monolith described in this document is the intended shape — it is **not** being replaced by a separate SPA + API deployment.
 
 Steps to reach the target architecture:
 
 1. Expand `.gitignore`, remove the misspelled `docs/architrecture.md` stub, and commit a clean baseline.
 2. TypeScript foundation is in place (`tsconfig.json`, typed Fastify/Vite configs, `pnpm typecheck`).
-3. Add `compose.yml` with MySQL, generate the initial Prisma migration, run `prisma migrate deploy` on startup, inject `lib/prisma.ts` into API plugins, and remove the in-memory `todoList`.
+3. `compose.yml` boots MySQL and the built app, applies `prisma migrate deploy` on startup, and seeds only an empty database.
 4. Implement auth, habit, log, and goal API plugins with Zod validation, plus the pure streak/summary module in `domain/`.
 5. Replace the placeholder page with file-based routes for dashboard, habits, and goals; seed Valtio via `client/context.ts` and use route hooks for SSR data.
-6. Add `compose.yml`, `.env.example`, structured logging, integration tests, and CI.
+6. Add structured logging, integration tests, and CI.
 
 ## 13. Testing & Quality
 

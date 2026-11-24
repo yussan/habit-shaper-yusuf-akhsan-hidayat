@@ -50,4 +50,7 @@ server.delete<{ Body: number }>('/api/todo/items', (request, reply) => {
   reply.send({ ok: true })
 })
 
-await server.listen({ port: 3000 })
+await server.listen({
+  host: process.env.HOST ?? '0.0.0.0',
+  port: Number(process.env.PORT ?? 3000),
+})

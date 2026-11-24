@@ -1,0 +1,9 @@
+.git
+.env
+.env.*
+node_modules
+client/dist
+generated
+coverage
+*.log
+.DS_Store
