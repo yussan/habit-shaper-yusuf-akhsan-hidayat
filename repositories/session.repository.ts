@@ -7,3 +7,13 @@ export async function createSession(input: CreateSessionInput) {
     select: { id: true, expiresAt: true },
   })
 }
+
+export async function findActiveSessionByTokenHash(tokenHash: string) {
+  return prisma.session.findFirst({
+    where: {
+      tokenHash,
+      expiresAt: { gt: new Date() },
+    },
+    select: { userId: true, expiresAt: true },
+  })
+}

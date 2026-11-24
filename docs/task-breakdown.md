@@ -58,9 +58,10 @@ Implementation checklist for the coding test, ordered so that **all planning is 
 ## Phase 4 — API
 
 - [x] `POST /api/auth/login`: route/handler/repository/model layers, Zod + bcrypt verification, SHA-256 session token in an `HttpOnly` cookie
+- [x] `GET /api/habits`: Bearer-token auth middleware, `page`/`limit` load-more pagination, ownership-scoped query
 - [x] `docs/api.md`: method/path, query parameters, payloads, success/error responses, and curl examples for the full v1 API surface
 - [ ] `POST /api/auth/register` and `/api/auth/logout` with the same layering
-- [ ] `plugins/api/habits.ts`: habit CRUD, check-ins, relapses, summary
+- [ ] Habit CRUD, check-ins, relapses, and summary endpoints
 - [ ] `plugins/api/goals.ts`: goal CRUD with derived progress
 - [ ] `plugins/api/dashboard.ts`: aggregated overview
 - [ ] Zod validation for every body/query; consistent `{ data }` / `{ error }` envelope

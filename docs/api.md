@@ -2,13 +2,13 @@
 
 HTTP contract for the Fastify API mounted under `/api`. All examples use the local development server at `http://localhost:3000`.
 
-> **Status:** `POST /api/auth/login` is implemented. The other endpoints below are the planned v1 contract and are labelled **Planned**; their payloads and responses show the intended shape.
+> **Status:** `POST /api/auth/login` and `GET /api/habits` are implemented. The other endpoints below are the planned v1 contract and are labelled **Planned**; their payloads and responses show the intended shape.
 
 ## Conventions
 
 - **Content type:** `application/json` for requests and responses.
 - **Base URL:** `http://localhost:3000` in development.
-- **Authentication:** all endpoints except `/api/auth/*` will require either the `habit_shaper_session` cookie or `Authorization: Bearer <token>` from login. Cookie handling is implemented; protected endpoints are still planned.
+- **Authentication:** protected endpoints accept `Authorization: Bearer <token>` from login, or the equivalent `habit_shaper_session` cookie. `GET /api/habits` is the first protected endpoint; the rest are still planned.
 - **Envelope:**
   - Success: `{ "data": ... }`
   - Error: `{ "error": { "code": "...", "message": "...", "fieldErrors"? } }`
@@ -129,11 +129,89 @@ curl -i -c cookies.txt -X POST http://localhost:3000/api/auth/login \
   -d '{"email":"demo@habitshaper.test","password":"password123"}'
 ```
 
-Use `-b cookies.txt` on later requests to send the session cookie.
+Use `-b cookies.txt` on later requests to send the session cookie, or copy the `data.session.token` value into an `Authorization: Bearer` header.
+
+### `GET /api/habits`
+
+List active habits for the signed-in user, newest first, with load-more pagination. Protected endpoint.
+
+**Headers**
+
+| Name | Required | Value |
+| --- | --- | --- |
+| `Authorization` | yes* | `Bearer <token>` from `POST /api/auth/login` |
+
+\* The `habit_shaper_session` cookie is accepted as an alternative.
+
+**Query parameters**
+
+| Name | Required | Values | Description |
+| --- | --- | --- | --- |
+| `page` | no | integer >= `1` | Page number; default `1`. |
+| `limit` | no | integer `1`–`100` | Items per page; default `20`. |
+
+**Success — `200 OK`**
+
+```json
+{
+  "data": {
+    "page": 1,
+    "limit": 5,
+    "total": 4,
+    "totalPages": 1,
+    "hasMore": false,
+    "habits": [
+      {
+        "id": "12",
+        "name": "No doomscrolling",
+        "type": "break",
+        "schedule": { "kind": "daily" },
+        "description": "No endless scrolling after bedtime.",
+        "color": "#f43f5e",
+        "archivedAt": null,
+        "createdAt": "2026-11-24T20:28:53.000Z"
+      }
+    ]
+  }
+}
+```
+
+Only one habit is shown above for brevity; the seeded demo user currently has four.
+
+**Errors**
+
+`401 Unauthorized` — missing, invalid, or expired token:
+
+```json
+{
+  "error": { "code": "UNAUTHORIZED", "message": "Sign in required" }
+}
+```
+
+`400 Bad Request` — invalid pagination:
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Invalid query parameters",
+    "fieldErrors": { "limit": "Too big: expected number to be <=100" }
+  }
+}
+```
+
+**Sample curl**
+
+```bash
+TOKEN='paste data.session.token from login'
+
+curl -i -H "Authorization: Bearer $TOKEN" \
+  'http://localhost:3000/api/habits?page=1&limit=5'
+```
 
 ## Planned endpoints
 
-Use `curl -b cookies.txt` for all of these once logged in.
+Use `curl -b cookies.txt` or `-H "Authorization: Bearer $TOKEN"` for all of these once logged in.
 
 ### `POST /api/auth/register`
 
@@ -196,45 +274,6 @@ End the current session. Requires authentication.
 
 ```bash
 curl -i -b cookies.txt -X POST http://localhost:3000/api/auth/logout
-```
-
-### `GET /api/habits`
-
-List the signed-in user's habits.
-
-**Query parameters**
-
-| Name | Required | Values | Description |
-| --- | --- | --- | --- |
-| `archived` | no | `false` (default), `true`, `all` | Include archived habits. |
-
-**Success — `200 OK`**
-
-```json
-{
-  "data": {
-    "habits": [
-      {
-        "id": "1",
-        "name": "Morning meditation",
-        "type": "build",
-        "schedule": { "kind": "daily" },
-        "color": "#06b6d4",
-        "archivedAt": null,
-        "currentStreak": 12,
-        "completedToday": true
-      }
-    ]
-  }
-}
-```
-
-**Errors:** `401 UNAUTHORIZED`, `400 VALIDATION_ERROR` for an invalid `archived` value.
-
-**Sample curl**
-
-```bash
-curl -i -b cookies.txt 'http://localhost:3000/api/habits?archived=false'
 ```
 
 ### `POST /api/habits`

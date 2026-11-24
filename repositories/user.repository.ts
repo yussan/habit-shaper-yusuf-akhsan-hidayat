@@ -1,14 +1,25 @@
 import { prisma } from '../lib/prisma'
 import type { UserRecord } from '../models/user.model'
 
+const authUserSelect = {
+  id: true,
+  email: true,
+  timezone: true,
+} as const
+
 export async function findAuthUserByEmail(email: string): Promise<UserRecord | null> {
   return prisma.user.findUnique({
     where: { email: email.toLowerCase() },
     select: {
-      id: true,
-      email: true,
+      ...authUserSelect,
       passwordHash: true,
-      timezone: true,
     },
+  })
+}
+
+export async function findUserById(id: bigint) {
+  return prisma.user.findUnique({
+    where: { id },
+    select: authUserSelect,
   })
 }

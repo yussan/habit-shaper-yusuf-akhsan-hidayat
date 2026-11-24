@@ -75,15 +75,21 @@ habit-shaper/
 │   ├── prisma.ts                # server-only PrismaClient singleton + MariaDB adapter
 │   └── migrate.ts               # prisma migrate deploy runner used at startup
 ├── routes/                      # Fastify route registration only
-│   └── auth.route.ts            # POST /api/auth/login
+│   ├── auth.route.ts            # POST /api/auth/login
+│   └── habits.route.ts          # GET /api/habits
 ├── handlers/                    # request validation, orchestration, HTTP responses
-│   └── auth.handler.ts
+│   ├── auth.handler.ts
+│   └── habit.handler.ts
+├── middlewares/                 # request-level concerns (auth)
+│   └── auth.middleware.ts       # Bearer token / session cookie → request.authUser
 ├── repositories/                # all Prisma queries; no HTTP concerns
 │   ├── user.repository.ts
-│   └── session.repository.ts
+│   ├── session.repository.ts
+│   └── habit.repository.ts
 ├── models/                      # DB shapes + safe API DTOs
 │   ├── user.model.ts
-│   └── session.model.ts
+│   ├── session.model.ts
+│   └── habit.model.ts
 ├── docs/
 │   ├── requirements.md          # PDF source of truth (read-only)
 │   ├── api.md                   # Endpoint contracts, payloads, responses, curl examples
@@ -121,7 +127,7 @@ habit-shaper/
 
 ### `client/schemas/`
 
-Validation lives in `client/schemas/`, one file per domain (`login.ts` and `register.ts` today; `habit.ts` and `goal.ts` as the API is added). Each file exports:
+Validation lives in `client/schemas/`, one file per domain (`login.ts`, `register.ts`, and `habit.ts` today; `goal.ts` as the API is added). Each file exports:
 
 - a named `xSchema` built with Zod (e.g. `loginSchema`),
 - input types inferred with `z.infer` (e.g. `LoginInput`),
@@ -190,7 +196,7 @@ See [api.md](./api.md) for the full request/response contract, payload examples,
 
 Request bodies are validated with Zod schemas; responses use a consistent `{ data }` / `{ error: { code, message } }` envelope. Every query is scoped by the authenticated `user_id` — an ID belonging to another user returns `404`, never `403` with details.
 
-Endpoints follow four layers: `routes/` registers the Fastify path, `handlers/` validates input and shapes the response, `repositories/` owns Prisma queries, and `models/` defines database shapes plus safe DTOs (e.g. BigInt ids become strings). `POST /api/auth/login` is implemented in this style; the remaining endpoints are still planned.
+Endpoints follow four layers: `routes/` registers the Fastify path, `handlers/` validates input and shapes the response, `repositories/` owns Prisma queries, and `models/` defines database shapes plus safe DTOs (e.g. BigInt ids become strings). Protected routes use `middlewares/auth.middleware.ts` to resolve a Bearer token or session cookie to `request.authUser`. `POST /api/auth/login` and `GET /api/habits` are implemented in this style; the remaining endpoints are still planned.
 
 ## 8. Streak & Summary Rules
 
@@ -242,7 +248,7 @@ Secrets are injected at runtime via environment variables documented in `.env.ex
 
 ## 12. Current State & Adoption Path
 
-The repository is the `@fastify/react` starter scaffold converted to TypeScript. The static UI is in place (`/`, `/register`, `/me`, `/habits`, `/habits/:id`, `/goals`) with shared components in `client/components/`, demo data in `client/data/`, and Zod validation in `client/schemas/`. Prisma 7 is installed and configured for MySQL (`prisma/schema.prisma`, `prisma7.config.ts`, `lib/prisma.ts`) with its client generated locally, migrations applied, and demo data seeded. `POST /api/auth/login` is implemented with bcrypt verification and an `HttpOnly` session cookie; the in-memory `todoList` sample endpoints remain. Register/logout, the remaining API endpoints, SSR `getData`, and Docker setup are still pending. The SSR monolith described in this document is the intended shape — it is **not** being replaced by a separate SPA + API deployment.
+The repository is the `@fastify/react` starter scaffold converted to TypeScript. The static UI is in place (`/`, `/register`, `/me`, `/habits`, `/habits/:id`, `/goals`) with shared components in `client/components/`, demo data in `client/data/`, and Zod validation in `client/schemas/`. Prisma 7 is installed and configured for MySQL (`prisma/schema.prisma`, `prisma7.config.ts`, `lib/prisma.ts`) with its client generated locally, migrations applied, and demo data seeded. `POST /api/auth/login` is implemented with bcrypt verification, an `HttpOnly` session cookie, and a raw Bearer token in the response. `GET /api/habits` is implemented with Bearer/cookie auth and `page`/`limit` pagination; the in-memory `todoList` sample endpoints remain. Register/logout, the remaining API endpoints, SSR `getData`, and Docker setup are still pending. The SSR monolith described in this document is the intended shape — it is **not** being replaced by a separate SPA + API deployment.
 
 Steps to reach the target architecture:
 

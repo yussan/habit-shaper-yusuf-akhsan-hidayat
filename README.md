@@ -10,7 +10,7 @@ Habit Shaper supports three core flows:
 - **Break habits** — track clean days (`Day 1`, `Day 2`, …) and reset the streak when a relapse is recorded.
 - **Goals** — add, edit, and remove goals, each linked to a build or break habit.
 
-This repository is being developed as a coding test for Datasaur.ai. The current code is a TypeScript `@fastify/react` starter scaffold: a single Fastify server that serves SSR pages, the REST API, and Vite-built assets. The habit features are planned in the documentation below and are not implemented yet.
+This repository is being developed as a coding test for Datasaur.ai. The current code is a TypeScript `@fastify/react` monolith: a single Fastify server that serves SSR pages, the REST API, and Vite-built assets. The mobile UI and the first authenticated API endpoints are in place; the remaining habit/goal endpoints are planned in the documentation below.
 
 See the [source requirements](docs/requirements.md) and [architecture](docs/architecture.md) for the full scope and design decisions.
 
@@ -137,7 +137,16 @@ curl -i -X POST http://localhost:3000/api/auth/login \
   -d '{"email":"demo@habitshaper.test","password":"password123"}'
 ```
 
-The endpoint is split into `routes/`, `handlers/`, `repositories/`, and `models/`. Register/logout and the habit/goal APIs are still planned.
+`GET /api/habits` is protected. Send the returned token as a Bearer header and use `page`/`limit` for load-more pagination:
+
+```bash
+TOKEN='paste data.session.token from login'
+
+curl -i -H "Authorization: Bearer $TOKEN" \
+  'http://localhost:3000/api/habits?page=1&limit=20'
+```
+
+Both endpoints are split into `routes/`, `handlers/`, `repositories/`, and `models/`; auth resolution lives in `middlewares/`. Register/logout and the remaining habit/goal APIs are still planned.
 
 ### Containerized run (planned)
 
@@ -158,6 +167,7 @@ The requirements call for a single `docker compose up` from the repository root 
 ├── lib/                   # Server-only Prisma client and migration runner
 ├── routes/                # Fastify route registration
 ├── handlers/              # Validation, orchestration, HTTP responses
+├── middlewares/           # Bearer token / session cookie auth
 ├── repositories/          # Prisma queries
 ├── models/                # DB shapes and safe API DTOs
 ├── prisma/                # Prisma schema, seeder, and migration history
