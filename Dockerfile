@@ -15,8 +15,11 @@ RUN pnpm install --frozen-lockfile
 
 COPY . .
 
-RUN pnpm prisma:generate \
- && pnpm build
+# Prisma config resolves DATABASE_URL even for client generation. The URL below
+# is build-time only; Compose injects the real MySQL service URL at runtime.
+ARG BUILD_DATABASE_URL=mysql://root:build@localhost:3306/habit_sharper
+RUN DATABASE_URL="$BUILD_DATABASE_URL" pnpm prisma:generate \
+ && DATABASE_URL="$BUILD_DATABASE_URL" pnpm build
 
 ENV NODE_ENV=production
 
