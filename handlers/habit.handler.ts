@@ -6,6 +6,7 @@ import {
   habitListQuerySchema,
   updateHabitSchema,
 } from '../client/schemas/habit'
+import { fromDateKey, todayInTimezone, toDateKey } from '../domain/dates'
 import { toPublicHabit } from '../models/habit.model'
 import {
   archiveOwnedHabit,
@@ -14,6 +15,7 @@ import {
   listHabits,
   updateOwnedHabit,
 } from '../repositories/habit.repository'
+import { findHabitStatesForDate } from '../repositories/habitLog.repository'
 
 function firstFieldErrors(issues: Record<string, string[] | undefined>) {
   return Object.fromEntries(
@@ -70,12 +72,16 @@ export async function listHabitsHandler(request: FastifyRequest, reply: FastifyR
   }
 
   const { page, limit } = parsed.data
-  const { total, habits } = await listHabits(request.authUser.id, parsed.data)
+  const date = parsed.data.date
+    ? fromDateKey(parsed.data.date)
+    : todayInTimezone(request.authUser.timezone)
+  const { total, habits } = await listHabits(request.authUser.id, { ...parsed.data, date })
 
   return reply.send({
     data: {
       page,
       limit,
+      date: toDateKey(date),
       total,
       totalPages: Math.ceil(total / limit),
       hasMore: page * limit < total,
@@ -128,7 +134,14 @@ export async function getHabitHandler(request: FastifyRequest, reply: FastifyRep
 
   if (!habit) return notFound(reply)
 
-  return reply.send({ data: { habit: toPublicHabit(habit) } })
+  const states = await findHabitStatesForDate(
+    request.authUser.id,
+    todayInTimezone(request.authUser.timezone),
+  )
+
+  return reply.send({
+    data: { habit: toPublicHabit({ ...habit, done: states.get(habit.id) ?? false }) },
+  })
 }
 
 export async function updateHabitHandler(request: FastifyRequest, reply: FastifyReply) {

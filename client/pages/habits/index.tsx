@@ -22,22 +22,32 @@ export default function Habits() {
   const [habits, setHabits] = useState<PublicHabit[]>([])
   const [success, setSuccess] = useState('')
   const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [togglingId, setTogglingId] = useState<string | null>(null)
 
   const list = useApiQuery(`habits-${page}`, (signal) =>
     api.listHabits({ page, limit: PAGE_SIZE }, signal),
   )
   const create = useApiMutation((values: CreateHabitInput) => api.createHabit(values))
   const remove = useApiMutation((id: string) => api.deleteHabit(id))
+  const toggle = useApiMutation(async (habit: PublicHabit, nextDone: boolean): Promise<unknown> => {
+    const date = list.data?.date
+
+    if (habit.type === 'build') {
+      return nextDone ? api.checkIn(habit.id, date) : api.undoCheckIn(habit.id, date)
+    }
+
+    return nextDone ? api.undoRelapse(habit.id, date) : api.relapse(habit.id, date)
+  })
 
   useEffect(() => {
-    if (!list.data) return
+    // `list.data` still holds the previous page for one render after `page` changes.
+    if (!list.data || list.data.page !== page) return
 
     const nextHabits = list.data.habits
     setHabits((current) => (page === 1 ? nextHabits : [...current, ...nextHabits]))
   }, [list.data, page])
 
   function refresh() {
-    setSuccess('')
     setPage(1)
     setHabits([])
     list.reload()
@@ -64,6 +74,21 @@ export default function Habits() {
     if (response.ok) {
       setSuccess('Habit archived.')
       refresh()
+    }
+  }
+
+  async function handleToggle(habit: PublicHabit, nextDone: boolean) {
+    setSuccess('')
+    setTogglingId(habit.id)
+    const response = await toggle.run(habit, nextDone)
+    setTogglingId(null)
+
+    if (response.ok) {
+      setHabits((current) =>
+        current.map((item) => (item.id === habit.id ? { ...item, done: nextDone } : item)),
+      )
+      setSuccess(`${habit.name} marked ${nextDone ? 'done' : 'not done'}.`)
+      toggle.reset()
     }
   }
 
@@ -125,6 +150,12 @@ export default function Habits() {
         </StatusMessage>
       )}
 
+      {toggle.error && (
+        <StatusMessage tone="error" className="mt-5">
+          {toggle.error.message}
+        </StatusMessage>
+      )}
+
       {list.loading && habits.length === 0 && (
         <StatusMessage tone="loading" className="mt-6">
           Loading habits…
@@ -138,7 +169,13 @@ export default function Habits() {
       )}
 
       {!list.loading && !list.error && (
-        <HabitList habits={habits} onDelete={handleDelete} deletingId={deletingId} />
+        <HabitList
+          habits={habits}
+          onDelete={handleDelete}
+          deletingId={deletingId}
+          onToggle={handleToggle}
+          togglingId={togglingId}
+        />
       )}
 
       {list.loading && habits.length > 0 && (

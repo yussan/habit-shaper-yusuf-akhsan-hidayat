@@ -71,7 +71,8 @@ Implementation checklist for the coding test, ordered so that **all planning is 
 - [x] `docs/api.md`: method/path, query parameters, payloads, success/error responses, and curl examples for the full v1 API surface
 - [x] `POST /api/auth/register`: reuses the sign-up Zod schema, bcrypt hash, lowercase email, no email verification
 - [x] `POST /api/auth/logout`: hashes the presented token with SHA-256, deletes the session, and expires the cookie
-- [ ] Habit check-ins, relapses, and summary endpoints
+- [x] `POST`/`DELETE /api/habits/:id/check-ins` and `/relapses`: append-only add/remove logs with ownership, type, date, and conflict checks
+- [ ] `GET /api/habits/:id/summary`: derived streak and daily/weekly breakdown
 
 - [ ] `plugins/api/dashboard.ts`: aggregated overview
 - [ ] Zod validation for every body/query; consistent `{ data }` / `{ error }` envelope
@@ -90,20 +91,20 @@ Implementation checklist for the coding test, ordered so that **all planning is 
 - [x] `client/layouts/dashboard.tsx`: app variant of `MobileShell` for `/me`
 - [x] `client/pages/index.tsx`: sign-in page (kept at `/`)
 - [x] `client/schemas/login.ts`: Zod schema for login (required email/password, email format) with per-field errors
-- [x] `client/pages/me.tsx`: static dashboard with streaks and weekly rates, reusing `HabitList`
+- [x] `client/pages/me.tsx`: dashboard wired to `GET /api/dashboard` and `GET /api/habits`, with API-backed Done toggles
 - [x] `client/components/form/TextField.tsx`: reusable text field with optional Zod error display
 - [x] `client/schemas/register.ts`: Zod schema for registration (required fields, email format, min password length, matching confirmation)
 - [x] `client/components/form/SelectField.tsx`: select styled to match `TextField`, used by habit forms
 - [x] `client/components/habit/HabitForm.tsx`: shared add/edit habit form used by both list and detail pages
 - [x] `client/components/habit/HabitList.tsx`: reusable habit list with Done toggle and ellipsis menu (Edit/Delete)
-- [x] `client/pages/habits/index.tsx`: static page with toggle add form and `HabitList`
-- [x] `client/pages/habits/[id].tsx`: edit form pre-filled from shared habit data (save is demo-only; check-in/relapse actions pending)
-- [x] `client/data/habits.ts`: shared habit types, seed data, and lookup helpers
-- [x] `client/pages/goals.tsx`: goal management page with add/edit/delete (demo-only local state)
-- [x] `client/data/goals.ts`: shared goal types, seed data, and status labels
+- [x] `client/pages/habits/index.tsx`: API-backed habit list with create/archive, paginated load-more, and Done toggles
+- [x] `client/pages/habits/[id].tsx`: edit form pre-filled from `GET /api/habits/:id` and saved with `PATCH`
+- [x] `client/data/habits.ts`: shared schedule labels and presentation helpers
+- [x] `client/pages/goals.tsx`: goal management wired to full goal CRUD API
+- [x] `client/data/goals.ts`: shared goal metric/period/status labels
 - [x] `client/components/goal/GoalForm.tsx`: add/edit goal form with linked-habit picker
 - [x] `client/components/goal/GoalList.tsx`: goal list with progress bars and ellipsis Edit/Delete menu
-- [ ] `getData` hooks for initial SSR data; typed `client/api/` wrapper for mutations
+- [x] `client/lib/api.ts` and `client/lib/useApi.ts`: typed same-origin fetch wrapper plus loading/error/success hooks
 - [ ] Responsive layout, accessible controls (`alt`, `lang`, keyboard)
 - [ ] Commit: `feat: build habit dashboard and management pages`
 

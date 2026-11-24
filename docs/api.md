@@ -2,13 +2,13 @@
 
 HTTP contract for the Fastify API mounted under `/api`. All examples use the local development server at `http://localhost:3000`.
 
-> **Status:** `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET` (list and by id), `POST`, `PATCH`, and `DELETE /api/habits`, `GET /api/dashboard`, and `GET`/`POST`/`PATCH`/`DELETE /api/goals` are implemented. The other endpoints below are the planned v1 contract and are labelled **Planned**; their payloads and responses show the intended shape.
+> **Status:** `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET` (list and by id), `POST`, `PATCH`, and `DELETE /api/habits`, `POST`/`DELETE` check-ins and relapses for habits, `GET /api/dashboard`, and `GET`/`POST`/`PATCH`/`DELETE /api/goals` are implemented. The remaining endpoints below are the planned v1 contract and are labelled **Planned**; their payloads and responses show the intended shape.
 
 ## Conventions
 
 - **Content type:** `application/json` for requests and responses.
 - **Base URL:** `http://localhost:3000` in development.
-- **Authentication:** protected endpoints accept `Authorization: Bearer <token>` from login, or the equivalent `habit_shaper_session` cookie. `POST /api/auth/logout`, `GET` (list and by id), `POST`, `PATCH`, and `DELETE /api/habits`, `GET /api/dashboard`, and `GET`/`POST`/`PATCH`/`DELETE /api/goals` are the implemented protected endpoints; the rest are still planned.
+- **Authentication:** protected endpoints accept `Authorization: Bearer <token>` from login, or the equivalent `habit_shaper_session` cookie. `POST /api/auth/logout`, `GET` (list and by id), `POST`, `PATCH`, and `DELETE /api/habits`, habit check-ins/relapses, `GET /api/dashboard`, and `GET`/`POST`/`PATCH`/`DELETE /api/goals` are the implemented protected endpoints; the rest are still planned.
 - **Envelope:**
   - Success: `{ "data": ... }`
   - Error: `{ "error": { "code": "...", "message": "...", "fieldErrors"? } }`
@@ -34,7 +34,7 @@ Validation error:
 }
 ```
 
-Unauthenticated (planned protected endpoints):
+Unauthenticated (protected endpoints):
 
 ```json
 {
@@ -149,6 +149,7 @@ List active habits for the signed-in user, newest first, with load-more paginati
 | --- | --- | --- | --- |
 | `page` | no | integer >= `1` | Page number; default `1`. |
 | `limit` | no | integer `1`–`100` | Items per page; default `20`. |
+| `date` | no | `YYYY-MM-DD` | Day used to derive each habit's `done` flag; defaults to today in the signed-in user's timezone. |
 
 **Success — `200 OK`**
 
@@ -157,6 +158,7 @@ List active habits for the signed-in user, newest first, with load-more paginati
   "data": {
     "page": 1,
     "limit": 5,
+    "date": "2026-11-24",
     "total": 4,
     "totalPages": 1,
     "hasMore": false,
@@ -169,7 +171,8 @@ List active habits for the signed-in user, newest first, with load-more paginati
         "description": "No endless scrolling after bedtime.",
         "color": "#f43f5e",
         "archivedAt": null,
-        "createdAt": "2026-11-24T20:28:53.000Z"
+        "createdAt": "2026-11-24T20:28:53.000Z",
+        "done": true
       }
     ]
   }
@@ -177,6 +180,10 @@ List active habits for the signed-in user, newest first, with load-more paginati
 ```
 
 Only one habit is shown above for brevity; the seeded demo user currently has four.
+
+**Field notes**
+
+- `done` is the effective success state for `data.date`: an active completion for a `build` habit, or no active relapse for a `break` habit. It comes from the append-only log state, so undo operations flip it immediately.
 
 **Errors**
 
@@ -324,7 +331,7 @@ curl -i -H "Authorization: Bearer $TOKEN" \
 
 ### `GET /api/goals`
 
-List goals with progress and status derived from the linked habit's effective logs. Protected endpoint. Goal creation, update, and deletion are still planned, so this is currently read-only.
+List goals with progress and status derived from the linked habit's effective logs. Protected endpoint. Goals can also be created, updated, and deleted through the endpoints below.
 
 **Headers**
 
@@ -874,7 +881,7 @@ curl -i -X DELETE http://localhost:3000/api/goals/13 \
 
 ### `GET /api/habits/:id`
 
-Read one active habit. Useful for pre-filling an edit form. Protected endpoint. The response shape matches the `habits[]` entries from `GET /api/habits` and the result of `PATCH /api/habits/:id`.
+Read one active habit. Useful for pre-filling an edit form. Protected endpoint. The response shape matches the `habits[]` entries from `GET /api/habits`, including `done` for today.
 
 **Headers**
 
@@ -905,13 +912,14 @@ Read one active habit. Useful for pre-filling an edit form. Protected endpoint. 
       "description": "Ten quiet minutes before checking the phone.",
       "color": "#06b6d4",
       "archivedAt": null,
-      "createdAt": "2026-11-24T20:28:53.000Z"
+      "createdAt": "2026-11-24T20:28:53.000Z",
+      "done": false
     }
   }
 }
 ```
 
-Archived habits are not returned and are treated as `404`.
+Archived habits are not returned and are treated as `404`. `done` uses today in the signed-in user's timezone, as described under `GET /api/habits`.
 
 **Errors**
 
@@ -1038,15 +1046,33 @@ curl -i -X POST http://localhost:3000/api/auth/logout \
   -H "Authorization: Bearer $TOKEN"
 ```
 
-## Planned endpoints
+## Implemented log endpoints
 
 Use `curl -b cookies.txt` or `-H "Authorization: Bearer $TOKEN"` for all of these once logged in.
 
 ### `POST /api/habits/:id/check-ins`
 
-Record a build-habit completion for a date.
+Record a build-habit completion. Protected endpoint. The completion is an append-only `add` log entry; a later `DELETE` writes a `remove` entry instead of deleting the row.
 
-**Query parameters:** none.
+**Headers**
+
+| Name | Required | Value |
+| --- | --- | --- |
+| `Authorization` | yes* | `Bearer <token>` from `POST /api/auth/login` |
+
+\* The `habit_shaper_session` cookie is accepted as an alternative.
+
+**Path parameters**
+
+| Name | Required | Format |
+| --- | --- | --- |
+| `id` | yes | numeric habit id |
+
+**Payload**
+
+| Name | Required | Format | Description |
+| --- | --- | --- | --- |
+| `date` | no | `YYYY-MM-DD` | Calendar date to complete; defaults to today in the signed-in user's timezone. Past dates are allowed; future dates are rejected. |
 
 **Sample payload**
 
@@ -1089,9 +1115,27 @@ curl -i -b cookies.txt -X POST http://localhost:3000/api/habits/1/check-ins \
 
 ### `DELETE /api/habits/:id/check-ins`
 
-Undo a completion by inserting an append-only `remove` log entry.
+Undo a completion by inserting an append-only `remove` log entry. Protected endpoint.
 
-**Query parameters:** none.
+**Headers**
+
+| Name | Required | Value |
+| --- | --- | --- |
+| `Authorization` | yes* | `Bearer <token>` from `POST /api/auth/login` |
+
+\* The `habit_shaper_session` cookie is accepted as an alternative.
+
+**Path parameters**
+
+| Name | Required | Format |
+| --- | --- | --- |
+| `id` | yes | numeric habit id |
+
+**Payload**
+
+| Name | Required | Format | Description |
+| --- | --- | --- | --- |
+| `date` | no | `YYYY-MM-DD` | Date whose completion should be undone; defaults to today in the signed-in user's timezone. |
 
 **Sample payload**
 
@@ -1107,7 +1151,7 @@ Undo a completion by inserting an append-only `remove` log entry.
 }
 ```
 
-**Errors:** `400 VALIDATION_ERROR`, `401 UNAUTHORIZED`, `404 NOT_FOUND`, `409 CONFLICT` if there is no active completion to undo.
+**Errors:** `400 VALIDATION_ERROR` (invalid/future date), `401 UNAUTHORIZED`, `404 NOT_FOUND`, `409 CONFLICT` if the habit is a `break` habit or there is no active completion to undo.
 
 **Sample curl**
 
@@ -1119,9 +1163,28 @@ curl -i -b cookies.txt -X DELETE http://localhost:3000/api/habits/1/check-ins \
 
 ### `POST /api/habits/:id/relapses`
 
-Record a break-habit relapse. This resets the clean streak from that date.
+Record a break-habit relapse. This resets the clean streak from that date. Protected endpoint.
 
-**Query parameters:** none.
+**Headers**
+
+| Name | Required | Value |
+| --- | --- | --- |
+| `Authorization` | yes* | `Bearer <token>` from `POST /api/auth/login` |
+
+\* The `habit_shaper_session` cookie is accepted as an alternative.
+
+**Path parameters**
+
+| Name | Required | Format |
+| --- | --- | --- |
+| `id` | yes | numeric habit id |
+
+**Payload**
+
+| Name | Required | Format | Description |
+| --- | --- | --- | --- |
+| `date` | no | `YYYY-MM-DD` | Calendar date of the relapse; defaults to today in the signed-in user's timezone. Past dates are allowed; future dates are rejected. |
+| `note` | no | string, max 500 | Optional explanation stored with the log entry. |
 
 **Sample payload**
 
@@ -1150,7 +1213,13 @@ Record a break-habit relapse. This resets the clean streak from that date.
 }
 ```
 
-**Errors:** `400 VALIDATION_ERROR`, `401 UNAUTHORIZED`, `404 NOT_FOUND`, `409 CONFLICT` if the habit is not a `break` habit.
+**Errors:** `400 VALIDATION_ERROR` (invalid/future date or note over 500 characters), `401 UNAUTHORIZED`, `404 NOT_FOUND`, `409 CONFLICT` if the habit is not a `break` habit or the date already has an active relapse.
+
+```json
+{
+  "error": { "code": "CONFLICT", "message": "Relapse already recorded for this date" }
+}
+```
 
 **Sample curl**
 
@@ -1159,6 +1228,56 @@ curl -i -b cookies.txt -X POST http://localhost:3000/api/habits/4/relapses \
   -H 'Content-Type: application/json' \
   -d '{"date":"2026-11-25","note":"Doomscrolled in bed"}'
 ```
+
+### `DELETE /api/habits/:id/relapses`
+
+Undo a relapse by inserting an append-only `remove` log entry, restoring the clean state for that date. Protected endpoint.
+
+**Headers**
+
+| Name | Required | Value |
+| --- | --- | --- |
+| `Authorization` | yes* | `Bearer <token>` from `POST /api/auth/login` |
+
+\* The `habit_shaper_session` cookie is accepted as an alternative.
+
+**Path parameters**
+
+| Name | Required | Format |
+| --- | --- | --- |
+| `id` | yes | numeric habit id |
+
+**Payload**
+
+| Name | Required | Format | Description |
+| --- | --- | --- | --- |
+| `date` | no | `YYYY-MM-DD` | Date whose relapse should be undone; defaults to today in the signed-in user's timezone. |
+
+**Sample payload**
+
+```json
+{ "date": "2026-11-25" }
+```
+
+**Success — `200 OK`**
+
+```json
+{
+  "data": { "habitId": "4", "date": "2026-11-25", "relapsed": false }
+}
+```
+
+**Errors:** `400 VALIDATION_ERROR` (invalid/future date), `401 UNAUTHORIZED`, `404 NOT_FOUND`, `409 CONFLICT` if the habit is not a `break` habit or there is no active relapse to undo.
+
+**Sample curl**
+
+```bash
+curl -i -b cookies.txt -X DELETE http://localhost:3000/api/habits/4/relapses \
+  -H 'Content-Type: application/json' \
+  -d '{"date":"2026-11-25"}'
+```
+
+## Planned endpoints
 
 ### `GET /api/habits/:id/summary`
 

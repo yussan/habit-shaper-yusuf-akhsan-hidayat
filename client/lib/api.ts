@@ -121,16 +121,32 @@ export type PublicHabit = {
   color: string | null
   archivedAt: string | null
   createdAt: string
+  /** Effective success state for the list/dashboard date. */
+  done?: boolean
 }
 
 export type HabitPageData = {
   page: number
   limit: number
+  date: string
   total: number
   totalPages: number
   hasMore: boolean
   habits: PublicHabit[]
 }
+
+export type PublicLog = {
+  id: string
+  habitId: string
+  date: string
+  kind: 'completion' | 'relapse'
+  action: 'add' | 'remove'
+  active: boolean
+  note?: string | null
+}
+
+export type UndoCheckInData = { habitId: string; date: string; completed: false }
+export type UndoRelapseData = { habitId: string; date: string; relapsed: false }
 
 export type DashboardDayState = 'done' | 'partial' | 'missed' | 'future' | 'idle'
 
@@ -224,8 +240,10 @@ export const api = {
   logout: (signal?: AbortSignal) =>
     apiFetch<LogoutData>('/api/auth/logout', { method: 'POST', signal }),
 
-  listHabits: (params: { page?: number; limit?: number } = {}, signal?: AbortSignal) =>
-    apiFetch<HabitPageData>(withQuery('/api/habits', params), { signal }),
+  listHabits: (
+    params: { page?: number; limit?: number; date?: string } = {},
+    signal?: AbortSignal,
+  ) => apiFetch<HabitPageData>(withQuery('/api/habits', params), { signal }),
 
   getHabit: (id: string, signal?: AbortSignal) =>
     apiFetch<{ habit: PublicHabit }>(`/api/habits/${encodeURIComponent(id)}`, { signal }),
@@ -243,6 +261,34 @@ export const api = {
   deleteHabit: (id: string, signal?: AbortSignal) =>
     apiFetch<ArchivedHabitData>(`/api/habits/${encodeURIComponent(id)}`, {
       method: 'DELETE',
+      signal,
+    }),
+
+  checkIn: (id: string, date?: string, signal?: AbortSignal) =>
+    apiFetch<{ log: PublicLog }>(`/api/habits/${encodeURIComponent(id)}/check-ins`, {
+      method: 'POST',
+      body: date ? { date } : {},
+      signal,
+    }),
+
+  undoCheckIn: (id: string, date?: string, signal?: AbortSignal) =>
+    apiFetch<UndoCheckInData>(`/api/habits/${encodeURIComponent(id)}/check-ins`, {
+      method: 'DELETE',
+      body: date ? { date } : {},
+      signal,
+    }),
+
+  relapse: (id: string, date?: string, note?: string | null, signal?: AbortSignal) =>
+    apiFetch<{ log: PublicLog }>(`/api/habits/${encodeURIComponent(id)}/relapses`, {
+      method: 'POST',
+      body: { ...(date ? { date } : {}), ...(note ? { note } : {}) },
+      signal,
+    }),
+
+  undoRelapse: (id: string, date?: string, signal?: AbortSignal) =>
+    apiFetch<UndoRelapseData>(`/api/habits/${encodeURIComponent(id)}/relapses`, {
+      method: 'DELETE',
+      body: date ? { date } : {},
       signal,
     }),
 

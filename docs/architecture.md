@@ -159,7 +159,7 @@ Migration commands:
 - `pnpm db:migrate --name init` — create and apply a new migration while developing (requires a running MySQL).
 - `pnpm migrate` / `pnpm db:deploy` — apply committed migrations only; safe for production/startup.
 - `lib/migrate.ts` calls the deploy command at startup when `NODE_ENV=production`, or in development when `RUN_MIGRATIONS=true`. A failed migration aborts server startup before it accepts traffic.
-- `pnpm db:seed` runs `prisma/seed.ts` (registered in `prisma7.config.ts`). It upserts the demo user with a bcrypt hash and prints the plaintext email/password. It then resets and recreates four demo habits (three build, one break), 24 dated `habit_logs` entries for streaks/relapses, and four goals spanning `streak_days`, `total_days`, and `weekly_rate`. Override the login with `SEED_USER_EMAIL` / `SEED_USER_PASSWORD`; re-running resets the password and all demo rows. The UI still uses `client/data/` until SSR `getData` is wired to the API.
+- `pnpm db:seed` runs `prisma/seed.ts` (registered in `prisma7.config.ts`). It upserts the demo user with a bcrypt hash and prints the plaintext email/password. It then resets and recreates four demo habits (three build, one break), 24 dated `habit_logs` entries for streaks/relapses, and four goals spanning `streak_days`, `total_days`, and `weekly_rate`. Override the login with `SEED_USER_EMAIL` / `SEED_USER_PASSWORD`; re-running resets the password and all demo rows. The UI reads and writes through `client/lib/api.ts` using the session cookie.
 
 ## 5. Domain Model
 
@@ -173,7 +173,7 @@ Migration commands:
 
 Rules:
 
-- A habit has exactly one `type`. Build habits accept `completion` entries; break habits accept `relapse` entries. The database enforces this with a constraint on `(type, kind)`.
+- A habit has exactly one `type`. Build habits accept `completion` entries; break habits accept `relapse` entries. The log handlers enforce this pairing with an ownership-scoped `409 CONFLICT` before writing.
 - `schedule` is either `daily` or a set of weekdays. Only **scheduled** dates count toward streaks and weekly rates. An unscheduled day is neither a success nor a miss.
 - `habit_logs` is append-only. Deleting an entry creates a correction record rather than rewriting history; streak queries always read the effective log state.
 - A goal references one habit owned by the same user. Deleting a habit archives its goals rather than silently orphaning them.
@@ -184,8 +184,8 @@ Streak and summary values are **derived at read time** from `habit_logs`; they a
 
 1. **Authentication** — User registers or logs in with email and password. The server verifies an Argon2/bcrypt hash and issues an opaque session token in an `HttpOnly`, `Secure`, `SameSite=Lax` cookie. Every API request resolves the user from that token; there is no email verification in v1.
 2. **Initial page load** — Fastify's per-request hooks create a route context and call the page's `getData` to fetch the user's habits and summaries from MySQL. The page is rendered to HTML on the server, and initial state is serialized for hydration. `client/context.ts` seeds the Valtio store from that state so client and server render the same markup.
-3. **Build check-in** — User marks a habit complete for a date (default: today). The API upserts a `completion` log and returns the recomputed current streak and weekly summary. Marking a previously completed day undone is a correction operation.
-4. **Break tracking** — User records a relapse with an optional note, or simply lets clean days accumulate. The current clean streak is the count of consecutive scheduled days with no relapse; recording a relapse resets the active streak, while the historical log is preserved.
+3. **Build check-in** — User marks a habit complete for a date (default: today). The API appends a `completion` `add` log (or a `remove` log to undo). Derived streaks and summaries recompute from the effective log state on the next read.
+4. **Break tracking** — User records a relapse with an optional note, or undoes one to restore a clean day. The current clean streak is the count of consecutive scheduled days with no active relapse; the historical log is preserved.
 5. **Goal management** — User creates, edits, and deletes goals linked to a build or break habit. Progress is computed from the habit's logs over the goal's period; status is derived (`active`, `achieved`, `missed`, `archived`).
 6. **Dashboard** — The index route renders habits with current streaks, today's pending/completed state, and weekly completion rates from SSR data, so the UI needs no client-side streak math.
 
@@ -201,7 +201,7 @@ See [api.md](./api.md) for the full request/response contract, payload examples,
 | `GET`, `POST` | `/api/habits` | List habits / create habit |
 | `GET`, `PATCH`, `DELETE` | `/api/habits/:id` | Read, update, archive habit |
 | `POST`, `DELETE` | `/api/habits/:id/check-ins` | Record or undo a build completion for a date |
-| `POST` | `/api/habits/:id/relapses` | Record a break-habit relapse |
+| `POST`, `DELETE` | `/api/habits/:id/relapses` | Record or undo a break-habit relapse |
 | `GET` | `/api/habits/:id/summary?from=&to=` | Streak and daily/weekly breakdown |
 | `GET`, `POST` | `/api/goals` | List goals with progress / create goal |
 | `PATCH`, `DELETE` | `/api/goals/:id` | Update or delete goal |
@@ -209,7 +209,7 @@ See [api.md](./api.md) for the full request/response contract, payload examples,
 
 Request bodies are validated with Zod schemas; responses use a consistent `{ data }` / `{ error: { code, message } }` envelope. Every query is scoped by the authenticated `user_id` — an ID belonging to another user returns `404`, never `403` with details.
 
-Endpoints follow four layers: `routes/` registers the Fastify path, `handlers/` validates input and shapes the response, `repositories/` owns Prisma queries, and `models/` defines database shapes plus safe DTOs (e.g. BigInt ids become strings). Pure derivation helpers live in `domain/`. Protected routes use `middlewares/auth.middleware.ts` to resolve a Bearer token or session cookie to `request.authUser`. `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET` (list/by id), `POST`, `PATCH`, and `DELETE /api/habits`, `GET /api/dashboard`, and `GET`/`POST`/`PATCH`/`DELETE /api/goals` are implemented in this style; the remaining endpoints are still planned.
+Endpoints follow four layers: `routes/` registers the Fastify path, `handlers/` validates input and shapes the response, `repositories/` owns Prisma queries, and `models/` defines database shapes plus safe DTOs (e.g. BigInt ids become strings). Pure derivation helpers live in `domain/`. Protected routes use `middlewares/auth.middleware.ts` to resolve a Bearer token or session cookie to `request.authUser`. The auth, habit, check-in/relapse, dashboard, and goal endpoints in §7 are implemented in this style; only the habit summary endpoint is still planned.
 
 ## 8. Streak & Summary Rules
 
@@ -255,7 +255,7 @@ Secrets are injected at runtime via environment variables documented in `.env.ex
 - **Future dates**: rejected by validation.
 - **Archived habits**: hidden from active lists and dashboard, but history and summaries remain queryable.
 - **Hard deletes**: not exposed in v1; destructive operations archive instead.
-- **Concurrency**: streak reads are derived from the log, so simultaneous check-ins cannot corrupt a stored counter. Duplicate submissions are absorbed by the unique constraint.
+- **Concurrency**: streak reads are derived from the log, so simultaneous check-ins cannot corrupt a stored counter. Duplicate submissions are rejected with `409 CONFLICT` after checking the latest effective log state.
 - **Partial weeks**: weekly rates for the current week use elapsed scheduled days up to today as the denominator, not the full week.
 - **SSR hydration**: server and client must produce identical initial markup; state is seeded through `client/context.ts` and read via `useRouteContext()` / `useSnapshot()`.
 

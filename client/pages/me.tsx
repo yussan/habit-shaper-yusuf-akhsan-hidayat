@@ -1,7 +1,9 @@
+import { useState } from 'react'
+
 import HabitList from '../components/habit/HabitList'
 import StatusMessage from '../components/ui/StatusMessage'
-import { api, type DashboardDayState } from '../lib/api'
-import { useApiQuery } from '../lib/useApi'
+import { api, type DashboardDayState, type PublicHabit } from '../lib/api'
+import { useApiMutation, useApiQuery } from '../lib/useApi'
 
 export const layout = 'dashboard'
 
@@ -22,8 +24,33 @@ const barClass: Record<DashboardDayState, string> = {
 export default function Me() {
   const dashboard = useApiQuery('dashboard', (signal) => api.getDashboard(undefined, signal))
   const habits = useApiQuery('dashboard-habits', (signal) =>
-    api.listHabits({ page: 1, limit: 5 }, signal),
+    api.listHabits({ page: 1, limit: 3 }, signal),
   )
+  const [togglingId, setTogglingId] = useState<string | null>(null)
+  const [toggleMessage, setToggleMessage] = useState('')
+  const toggle = useApiMutation(async (habit: PublicHabit, nextDone: boolean): Promise<unknown> => {
+    const date = dashboard.data?.date
+
+    if (habit.type === 'build') {
+      return nextDone ? api.checkIn(habit.id, date) : api.undoCheckIn(habit.id, date)
+    }
+
+    return nextDone ? api.undoRelapse(habit.id, date) : api.relapse(habit.id, date)
+  })
+
+  async function handleToggle(habit: PublicHabit, nextDone: boolean) {
+    setToggleMessage('')
+    setTogglingId(habit.id)
+    const response = await toggle.run(habit, nextDone)
+    setTogglingId(null)
+
+    if (response.ok) {
+      setToggleMessage(`${habit.name} marked ${nextDone ? 'done' : 'not done'}.`)
+      toggle.reset()
+      dashboard.reload()
+      habits.reload()
+    }
+  }
 
   const week = dashboard.data?.week
   const summary = dashboard.data?.summary
@@ -99,11 +126,25 @@ export default function Me() {
         </StatusMessage>
       )}
 
+      {toggleMessage && (
+        <StatusMessage tone="success" className="mt-5">
+          {toggleMessage}
+        </StatusMessage>
+      )}
+
+      {toggle.error && (
+        <StatusMessage tone="error" className="mt-5">
+          {toggle.error.message}
+        </StatusMessage>
+      )}
+
       {habits.data && (
         <HabitList
           habits={habits.data.habits}
           title="Today's habits"
           showMenu={false}
+          onToggle={handleToggle}
+          togglingId={togglingId}
           headerLink={
             <a
               href="/habits"

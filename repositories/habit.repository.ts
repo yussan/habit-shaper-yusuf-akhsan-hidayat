@@ -1,15 +1,18 @@
 import { prisma } from '../lib/prisma'
-import type {
-  CreateHabitInput,
-  HabitListQuery,
-  UpdateHabitInput,
-} from '../client/schemas/habit'
+import type { CreateHabitInput, UpdateHabitInput } from '../client/schemas/habit'
+import { findHabitStatesForDate } from './habitLog.repository'
 
-export async function listHabits(userId: bigint, { page, limit }: HabitListQuery) {
+type ListHabitsOptions = {
+  page: number
+  limit: number
+  date?: Date
+}
+
+export async function listHabits(userId: bigint, { page, limit, date }: ListHabitsOptions) {
   const where = { userId, archivedAt: null }
   const skip = (page - 1) * limit
 
-  const [total, habits] = await prisma.$transaction([
+  const [total, rows] = await prisma.$transaction([
     prisma.habit.count({ where }),
     prisma.habit.findMany({
       where,
@@ -18,6 +21,12 @@ export async function listHabits(userId: bigint, { page, limit }: HabitListQuery
       take: limit,
     }),
   ])
+
+  const states = date ? await findHabitStatesForDate(userId, date) : null
+  const habits = rows.map((habit) => ({
+    ...habit,
+    ...(states ? { done: states.get(habit.id) ?? false } : {}),
+  }))
 
   return { total, habits }
 }
