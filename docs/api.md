@@ -1,0 +1,725 @@
+# Habit Shaper API
+
+HTTP contract for the Fastify API mounted under `/api`. All examples use the local development server at `http://localhost:3000`.
+
+> **Status:** `POST /api/auth/login` is implemented. The other endpoints below are the planned v1 contract and are labelled **Planned**; their payloads and responses show the intended shape.
+
+## Conventions
+
+- **Content type:** `application/json` for requests and responses.
+- **Base URL:** `http://localhost:3000` in development.
+- **Authentication:** all endpoints except `/api/auth/*` require the `habit_shaper_session` cookie returned by login.
+- **Envelope:**
+  - Success: `{ "data": ... }`
+  - Error: `{ "error": { "code": "...", "message": "...", "fieldErrors"? } }`
+- **IDs** are strings in JSON (the database uses `BIGINT UNSIGNED`).
+- **Dates** are `YYYY-MM-DD` calendar dates in the signed-in user's timezone. Timestamps are ISO-8601 UTC.
+- **Schedules** are either `{ "kind": "daily" }` or `{ "kind": "weekdays", "days": [1,3,5] }` where `1` = Monday and `7` = Sunday.
+- **Status codes:** `200` success, `201` created, `400` validation, `401` unauthenticated, `404` not found / foreign ID, `409` conflict.
+
+### Common error shapes
+
+Validation error:
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Invalid request payload",
+    "fieldErrors": {
+      "email": "Email is required",
+      "password": "Password is required"
+    }
+  }
+}
+```
+
+Unauthenticated (planned protected endpoints):
+
+```json
+{
+  "error": { "code": "UNAUTHORIZED", "message": "Sign in required" }
+}
+```
+
+Not found / foreign ID (never reveals that another user owns the row):
+
+```json
+{
+  "error": { "code": "NOT_FOUND", "message": "Habit not found" }
+}
+```
+
+## Implemented endpoints
+
+### `POST /api/auth/login`
+
+Start a session. Public endpoint.
+
+**Query parameters:** none.
+
+**Sample payload**
+
+```json
+{
+  "email": "demo@habitshaper.test",
+  "password": "password123"
+}
+```
+
+**Success — `200 OK`**
+
+Sets an `HttpOnly` cookie:
+
+```http
+set-cookie: habit_shaper_session=<token>; HttpOnly; Path=/; SameSite=Lax; Max-Age=604800
+```
+
+Response body:
+
+```json
+{
+  "data": {
+    "user": {
+      "id": "1",
+      "email": "demo@habitshaper.test",
+      "timezone": "UTC"
+    }
+  }
+}
+```
+
+**Errors**
+
+`400 Bad Request` — missing/invalid fields:
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Invalid login payload",
+    "fieldErrors": {
+      "email": "Email is required",
+      "password": "Password is required"
+    }
+  }
+}
+```
+
+`401 Unauthorized` — wrong email or password. The same response is used for an unknown email so accounts cannot be enumerated:
+
+```json
+{
+  "error": { "code": "INVALID_CREDENTIALS", "message": "Invalid email or password" }
+}
+```
+
+**Sample curl**
+
+```bash
+curl -i -c cookies.txt -X POST http://localhost:3000/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"demo@habitshaper.test","password":"password123"}'
+```
+
+Use `-b cookies.txt` on later requests to send the session cookie.
+
+## Planned endpoints
+
+Use `curl -b cookies.txt` for all of these once logged in.
+
+### `POST /api/auth/register`
+
+Create an account. Public endpoint.
+
+**Query parameters:** none.
+
+**Sample payload**
+
+```json
+{
+  "name": "Jane Doe",
+  "email": "jane@example.com",
+  "password": "password123",
+  "confirmPassword": "password123"
+}
+```
+
+**Success — `201 Created`**
+
+```json
+{
+  "data": {
+    "user": { "id": "2", "email": "jane@example.com", "timezone": "UTC" }
+  }
+}
+```
+
+**Errors:** `400 VALIDATION_ERROR`, `409 CONFLICT` when the email is already registered.
+
+```json
+{
+  "error": { "code": "CONFLICT", "message": "Email is already registered" }
+}
+```
+
+**Sample curl**
+
+```bash
+curl -i -X POST http://localhost:3000/api/auth/register \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Jane Doe","email":"jane@example.com","password":"password123","confirmPassword":"password123"}'
+```
+
+### `POST /api/auth/logout`
+
+End the current session. Requires authentication.
+
+**Query parameters:** none. **Payload:** none.
+
+**Success — `200 OK`**
+
+```json
+{ "data": { "ok": true } }
+```
+
+**Errors:** `401 UNAUTHORIZED`.
+
+**Sample curl**
+
+```bash
+curl -i -b cookies.txt -X POST http://localhost:3000/api/auth/logout
+```
+
+### `GET /api/habits`
+
+List the signed-in user's habits.
+
+**Query parameters**
+
+| Name | Required | Values | Description |
+| --- | --- | --- | --- |
+| `archived` | no | `false` (default), `true`, `all` | Include archived habits. |
+
+**Success — `200 OK`**
+
+```json
+{
+  "data": {
+    "habits": [
+      {
+        "id": "1",
+        "name": "Morning meditation",
+        "type": "build",
+        "schedule": { "kind": "daily" },
+        "color": "#06b6d4",
+        "archivedAt": null,
+        "currentStreak": 12,
+        "completedToday": true
+      }
+    ]
+  }
+}
+```
+
+**Errors:** `401 UNAUTHORIZED`, `400 VALIDATION_ERROR` for an invalid `archived` value.
+
+**Sample curl**
+
+```bash
+curl -i -b cookies.txt 'http://localhost:3000/api/habits?archived=false'
+```
+
+### `POST /api/habits`
+
+Create a habit.
+
+**Query parameters:** none.
+
+**Sample payload**
+
+```json
+{
+  "name": "Learn Mandarin",
+  "type": "build",
+  "schedule": { "kind": "weekdays", "days": [1, 3, 5] },
+  "description": "Practice for 15 minutes",
+  "color": "#8b5cf6"
+}
+```
+
+**Success — `201 Created`**
+
+```json
+{
+  "data": {
+    "habit": {
+      "id": "5",
+      "name": "Learn Mandarin",
+      "type": "build",
+      "schedule": { "kind": "weekdays", "days": [1, 3, 5] },
+      "description": "Practice for 15 minutes",
+      "color": "#8b5cf6",
+      "archivedAt": null
+    }
+  }
+}
+```
+
+**Errors:** `400 VALIDATION_ERROR`, `401 UNAUTHORIZED`.
+
+**Sample curl**
+
+```bash
+curl -i -b cookies.txt -X POST http://localhost:3000/api/habits \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Learn Mandarin","type":"build","schedule":{"kind":"weekdays","days":[1,3,5]},"color":"#8b5cf6"}'
+```
+
+### `GET /api/habits/:id`
+
+Read one habit.
+
+**Query parameters:** none.
+
+**Success — `200 OK`**
+
+```json
+{
+  "data": {
+    "habit": {
+      "id": "1",
+      "name": "Morning meditation",
+      "type": "build",
+      "schedule": { "kind": "daily" },
+      "currentStreak": 12
+    }
+  }
+}
+```
+
+**Errors:** `401 UNAUTHORIZED`, `404 NOT_FOUND`.
+
+**Sample curl**
+
+```bash
+curl -i -b cookies.txt http://localhost:3000/api/habits/1
+```
+
+### `PATCH /api/habits/:id`
+
+Update editable habit fields. `type` is immutable after creation.
+
+**Query parameters:** none.
+
+**Sample payload**
+
+```json
+{
+  "name": "Morning meditation (20 min)",
+  "description": "Twenty quiet minutes",
+  "color": "#22d3ee"
+}
+```
+
+**Success — `200 OK`**
+
+```json
+{
+  "data": {
+    "habit": {
+      "id": "1",
+      "name": "Morning meditation (20 min)",
+      "type": "build",
+      "description": "Twenty quiet minutes",
+      "color": "#22d3ee"
+    }
+  }
+}
+```
+
+**Errors:** `400 VALIDATION_ERROR`, `401 UNAUTHORIZED`, `404 NOT_FOUND`.
+
+**Sample curl**
+
+```bash
+curl -i -b cookies.txt -X PATCH http://localhost:3000/api/habits/1 \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Morning meditation (20 min)","color":"#22d3ee"}'
+```
+
+### `DELETE /api/habits/:id`
+
+Archive a habit. No hard deletes are exposed.
+
+**Query parameters:** none. **Payload:** none.
+
+**Success — `200 OK`**
+
+```json
+{
+  "data": { "habit": { "id": "1", "archivedAt": "2026-11-25T04:00:00.000Z" } }
+}
+```
+
+**Errors:** `401 UNAUTHORIZED`, `404 NOT_FOUND`, `409 CONFLICT` if an active goal still references the habit.
+
+**Sample curl**
+
+```bash
+curl -i -b cookies.txt -X DELETE http://localhost:3000/api/habits/1
+```
+
+### `POST /api/habits/:id/check-ins`
+
+Record a build-habit completion for a date.
+
+**Query parameters:** none.
+
+**Sample payload**
+
+```json
+{ "date": "2026-11-25" }
+```
+
+**Success — `201 Created`**
+
+```json
+{
+  "data": {
+    "log": {
+      "id": "31",
+      "habitId": "1",
+      "date": "2026-11-25",
+      "kind": "completion",
+      "action": "add",
+      "active": true
+    }
+  }
+}
+```
+
+**Errors:** `400 VALIDATION_ERROR` (invalid/future date), `401 UNAUTHORIZED`, `404 NOT_FOUND`, `409 CONFLICT` if the habit is a `break` habit or the date is already active.
+
+```json
+{
+  "error": { "code": "CONFLICT", "message": "Completion already recorded for this date" }
+}
+```
+
+**Sample curl**
+
+```bash
+curl -i -b cookies.txt -X POST http://localhost:3000/api/habits/1/check-ins \
+  -H 'Content-Type: application/json' \
+  -d '{"date":"2026-11-25"}'
+```
+
+### `DELETE /api/habits/:id/check-ins`
+
+Undo a completion by inserting an append-only `remove` log entry.
+
+**Query parameters:** none.
+
+**Sample payload**
+
+```json
+{ "date": "2026-11-25" }
+```
+
+**Success — `200 OK`**
+
+```json
+{
+  "data": { "habitId": "1", "date": "2026-11-25", "completed": false }
+}
+```
+
+**Errors:** `400 VALIDATION_ERROR`, `401 UNAUTHORIZED`, `404 NOT_FOUND`, `409 CONFLICT` if there is no active completion to undo.
+
+**Sample curl**
+
+```bash
+curl -i -b cookies.txt -X DELETE http://localhost:3000/api/habits/1/check-ins \
+  -H 'Content-Type: application/json' \
+  -d '{"date":"2026-11-25"}'
+```
+
+### `POST /api/habits/:id/relapses`
+
+Record a break-habit relapse. This resets the clean streak from that date.
+
+**Query parameters:** none.
+
+**Sample payload**
+
+```json
+{
+  "date": "2026-11-25",
+  "note": "Doomscrolled in bed"
+}
+```
+
+**Success — `201 Created`**
+
+```json
+{
+  "data": {
+    "log": {
+      "id": "32",
+      "habitId": "4",
+      "date": "2026-11-25",
+      "kind": "relapse",
+      "action": "add",
+      "active": true,
+      "note": "Doomscrolled in bed"
+    }
+  }
+}
+```
+
+**Errors:** `400 VALIDATION_ERROR`, `401 UNAUTHORIZED`, `404 NOT_FOUND`, `409 CONFLICT` if the habit is not a `break` habit.
+
+**Sample curl**
+
+```bash
+curl -i -b cookies.txt -X POST http://localhost:3000/api/habits/4/relapses \
+  -H 'Content-Type: application/json' \
+  -d '{"date":"2026-11-25","note":"Doomscrolled in bed"}'
+```
+
+### `GET /api/habits/:id/summary`
+
+Return derived streak and weekly statistics. Values are computed from effective log state, never stored counters.
+
+**Query parameters**
+
+| Name | Required | Format | Description |
+| --- | --- | --- | --- |
+| `from` | no | `YYYY-MM-DD` | Inclusive start date; defaults to the start of the current ISO week. |
+| `to` | no | `YYYY-MM-DD` | Inclusive end date; defaults to today in the user's timezone. |
+
+**Success — `200 OK`**
+
+```json
+{
+  "data": {
+    "habitId": "1",
+    "type": "build",
+    "period": { "from": "2026-11-23", "to": "2026-11-29" },
+    "currentStreak": 12,
+    "weeklyRate": 86,
+    "scheduledDays": 7,
+    "activeDays": 6,
+    "daysMissed": 1,
+    "days": [
+      { "date": "2026-11-23", "scheduled": true, "active": true },
+      { "date": "2026-11-24", "scheduled": true, "active": false }
+    ]
+  }
+}
+```
+
+For a `break` habit, `active` means "clean" and a relapse sets it to `false`.
+
+**Errors:** `400 VALIDATION_ERROR` (bad/inverted date range), `401 UNAUTHORIZED`, `404 NOT_FOUND`.
+
+**Sample curl**
+
+```bash
+curl -i -b cookies.txt 'http://localhost:3000/api/habits/1/summary?from=2026-11-23&to=2026-11-29'
+```
+
+### `GET /api/goals`
+
+List goals with derived progress and status.
+
+**Query parameters**
+
+| Name | Required | Values | Description |
+| --- | --- | --- | --- |
+| `habitId` | no | habit id | Filter goals linked to one habit. |
+| `status` | no | `active`, `achieved`, `missed`, `archived` | Filter by derived status. |
+
+**Success — `200 OK`**
+
+```json
+{
+  "data": {
+    "goals": [
+      {
+        "id": "1",
+        "habitId": "1",
+        "habitName": "Morning meditation",
+        "metric": "streak_days",
+        "targetValue": 20,
+        "period": "overall",
+        "startDate": "2026-10-26",
+        "endDate": null,
+        "progress": 12,
+        "status": "active"
+      }
+    ]
+  }
+}
+```
+
+**Errors:** `400 VALIDATION_ERROR`, `401 UNAUTHORIZED`.
+
+**Sample curl**
+
+```bash
+curl -i -b cookies.txt 'http://localhost:3000/api/goals?status=active'
+```
+
+### `POST /api/goals`
+
+Create a goal linked to a habit owned by the same user.
+
+**Query parameters:** none.
+
+**Sample payload**
+
+```json
+{
+  "habitId": "1",
+  "metric": "streak_days",
+  "targetValue": 20,
+  "period": "overall",
+  "startDate": "2026-11-25",
+  "endDate": null
+}
+```
+
+**Success — `201 Created`**
+
+```json
+{
+  "data": {
+    "goal": {
+      "id": "5",
+      "habitId": "1",
+      "metric": "streak_days",
+      "targetValue": 20,
+      "period": "overall",
+      "startDate": "2026-11-25",
+      "endDate": null,
+      "progress": 0,
+      "status": "active"
+    }
+  }
+}
+```
+
+**Errors:** `400 VALIDATION_ERROR`, `401 UNAUTHORIZED`, `404 NOT_FOUND` if the habit belongs to another user.
+
+**Sample curl**
+
+```bash
+curl -i -b cookies.txt -X POST http://localhost:3000/api/goals \
+  -H 'Content-Type: application/json' \
+  -d '{"habitId":"1","metric":"streak_days","targetValue":20,"period":"overall","startDate":"2026-11-25","endDate":null}'
+```
+
+### `PATCH /api/goals/:id`
+
+Update goal fields.
+
+**Query parameters:** none.
+
+**Sample payload**
+
+```json
+{ "targetValue": 30, "endDate": "2026-12-31" }
+```
+
+**Success — `200 OK`**
+
+```json
+{
+  "data": {
+    "goal": {
+      "id": "1",
+      "targetValue": 30,
+      "endDate": "2026-12-31",
+      "status": "active"
+    }
+  }
+}
+```
+
+**Errors:** `400 VALIDATION_ERROR`, `401 UNAUTHORIZED`, `404 NOT_FOUND`.
+
+**Sample curl**
+
+```bash
+curl -i -b cookies.txt -X PATCH http://localhost:3000/api/goals/1 \
+  -H 'Content-Type: application/json' \
+  -d '{"targetValue":30,"endDate":"2026-12-31"}'
+```
+
+### `DELETE /api/goals/:id`
+
+Remove a goal.
+
+**Query parameters:** none. **Payload:** none.
+
+**Success — `200 OK`**
+
+```json
+{ "data": { "goal": { "id": "1", "deleted": true } } }
+```
+
+**Errors:** `401 UNAUTHORIZED`, `404 NOT_FOUND`.
+
+**Sample curl**
+
+```bash
+curl -i -b cookies.txt -X DELETE http://localhost:3000/api/goals/1
+```
+
+### `GET /api/dashboard`
+
+Aggregated overview for the dashboard route.
+
+**Query parameters**
+
+| Name | Required | Format | Description |
+| --- | --- | --- | --- |
+| `date` | no | `YYYY-MM-DD` | Day to render; defaults to today in the user's timezone. |
+
+**Success — `200 OK`**
+
+```json
+{
+  "data": {
+    "date": "2026-11-25",
+    "summary": {
+      "buildStreak": 12,
+      "cleanStreak": 4,
+      "weeklyRate": 71
+    },
+    "habits": [
+      {
+        "id": "1",
+        "name": "Morning meditation",
+        "type": "build",
+        "completed": true,
+        "streak": 12
+      }
+    ],
+    "week": [
+      { "date": "2026-11-23", "completed": true, "missed": false, "future": false },
+      { "date": "2026-11-29", "completed": false, "missed": false, "future": true }
+    ]
+  }
+}
+```
+
+**Errors:** `400 VALIDATION_ERROR` (invalid date), `401 UNAUTHORIZED`.
+
+**Sample curl**
+
+```bash
+curl -i -b cookies.txt 'http://localhost:3000/api/dashboard?date=2026-11-25'
+```

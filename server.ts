@@ -2,6 +2,7 @@ import Fastify from 'fastify'
 import FastifyVite from '@fastify/vite'
 
 import { runMigrations, shouldRunMigrationsOnStartup } from './lib/migrate'
+import authRoutes from './routes/auth.route'
 
 if (shouldRunMigrationsOnStartup()) {
   runMigrations()
@@ -14,6 +15,8 @@ const server = Fastify({
     },
   },
 })
+
+await server.register(authRoutes)
 
 await server.register(FastifyVite, {
   root: import.meta.dirname,

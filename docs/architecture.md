@@ -74,8 +74,19 @@ habit-shaper/
 ├── lib/
 │   ├── prisma.ts                # server-only PrismaClient singleton + MariaDB adapter
 │   └── migrate.ts               # prisma migrate deploy runner used at startup
+├── routes/                      # Fastify route registration only
+│   └── auth.route.ts            # POST /api/auth/login
+├── handlers/                    # request validation, orchestration, HTTP responses
+│   └── auth.handler.ts
+├── repositories/                # all Prisma queries; no HTTP concerns
+│   ├── user.repository.ts
+│   └── session.repository.ts
+├── models/                      # DB shapes + safe API DTOs
+│   ├── user.model.ts
+│   └── session.model.ts
 ├── docs/
 │   ├── requirements.md          # PDF source of truth (read-only)
+│   ├── api.md                   # Endpoint contracts, payloads, responses, curl examples
 │   ├── architecture.md
 │   ├── data-model.md
 │   └── task-breakdown.md
@@ -161,7 +172,7 @@ Streak and summary values are **derived at read time** from `habit_logs`; they a
 
 ## 7. API Surface
 
-All routes are mounted by Fastify plugins under `/api` and require a valid session except the auth routes.
+See [api.md](./api.md) for the full request/response contract, payload examples, query parameters, and curl commands. All routes are mounted by Fastify plugins under `/api` and require a valid session except the auth routes.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
@@ -178,6 +189,8 @@ All routes are mounted by Fastify plugins under `/api` and require a valid sessi
 | `GET` | `/api/dashboard` | Aggregated today + weekly overview |
 
 Request bodies are validated with Zod schemas; responses use a consistent `{ data }` / `{ error: { code, message } }` envelope. Every query is scoped by the authenticated `user_id` — an ID belonging to another user returns `404`, never `403` with details.
+
+Endpoints follow four layers: `routes/` registers the Fastify path, `handlers/` validates input and shapes the response, `repositories/` owns Prisma queries, and `models/` defines database shapes plus safe DTOs (e.g. BigInt ids become strings). `POST /api/auth/login` is implemented in this style; the remaining endpoints are still planned.
 
 ## 8. Streak & Summary Rules
 
@@ -229,7 +242,7 @@ Secrets are injected at runtime via environment variables documented in `.env.ex
 
 ## 12. Current State & Adoption Path
 
-The repository is the `@fastify/react` starter scaffold converted to TypeScript. The static UI is in place (`/`, `/register`, `/me`, `/habits`, `/habits/:id`, `/goals`) with shared components in `client/components/`, demo data in `client/data/`, and Zod validation in `client/schemas/`. Prisma 7 is installed and configured for MySQL (`prisma/schema.prisma`, `prisma7.config.ts`, `lib/prisma.ts`) with its client generated locally; root `server.ts` still has only the in-memory `todoList` sample endpoint. There is no running database, migration history, real authentication, API persistence, or Docker setup yet. The SSR monolith described in this document is the intended shape — it is **not** being replaced by a separate SPA + API deployment.
+The repository is the `@fastify/react` starter scaffold converted to TypeScript. The static UI is in place (`/`, `/register`, `/me`, `/habits`, `/habits/:id`, `/goals`) with shared components in `client/components/`, demo data in `client/data/`, and Zod validation in `client/schemas/`. Prisma 7 is installed and configured for MySQL (`prisma/schema.prisma`, `prisma7.config.ts`, `lib/prisma.ts`) with its client generated locally, migrations applied, and demo data seeded. `POST /api/auth/login` is implemented with bcrypt verification and an `HttpOnly` session cookie; the in-memory `todoList` sample endpoints remain. Register/logout, the remaining API endpoints, SSR `getData`, and Docker setup are still pending. The SSR monolith described in this document is the intended shape — it is **not** being replaced by a separate SPA + API deployment.
 
 Steps to reach the target architecture:
 

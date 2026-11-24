@@ -57,7 +57,9 @@ Implementation checklist for the coding test, ordered so that **all planning is 
 
 ## Phase 4 — API
 
-- [ ] `plugins/auth.ts`: register, login, logout; Argon2/bcrypt hashing; `HttpOnly` session cookie
+- [x] `POST /api/auth/login`: route/handler/repository/model layers, Zod + bcrypt verification, SHA-256 session token in an `HttpOnly` cookie
+- [x] `docs/api.md`: method/path, query parameters, payloads, success/error responses, and curl examples for the full v1 API surface
+- [ ] `POST /api/auth/register` and `/api/auth/logout` with the same layering
 - [ ] `plugins/api/habits.ts`: habit CRUD, check-ins, relapses, summary
 - [ ] `plugins/api/goals.ts`: goal CRUD with derived progress
 - [ ] `plugins/api/dashboard.ts`: aggregated overview

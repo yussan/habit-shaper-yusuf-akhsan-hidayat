@@ -127,6 +127,18 @@ Override the login with `SEED_USER_EMAIL` and `SEED_USER_PASSWORD` in `.env`. Re
 
 During `pnpm dev`, migrations are skipped by default so UI work does not require a database. Set `RUN_MIGRATIONS=true` to run them on dev startup too.
 
+### API
+
+`POST /api/auth/login` is available. Send JSON with `email` and `password`; a successful response sets an `HttpOnly` session cookie and returns the public user:
+
+```bash
+curl -i -X POST http://localhost:3000/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"demo@habitshaper.test","password":"password123"}'
+```
+
+The endpoint is split into `routes/`, `handlers/`, `repositories/`, and `models/`. Register/logout and the habit/goal APIs are still planned.
+
 ### Containerized run (planned)
 
 The requirements call for a single `docker compose up` from the repository root with automatic schema bootstrap. `compose.yml` has not been added yet; once it is, the exact commands will be documented here.
@@ -144,7 +156,11 @@ The requirements call for a single `docker compose up` from the repository root 
 │   ├── schemas/           # Zod validation schemas
 │   └── index.html         # SSR shell
 ├── lib/                   # Server-only Prisma client and migration runner
-├── prisma/                # Prisma schema and migration history
+├── routes/                # Fastify route registration
+├── handlers/              # Validation, orchestration, HTTP responses
+├── repositories/          # Prisma queries
+├── models/                # DB shapes and safe API DTOs
+├── prisma/                # Prisma schema, seeder, and migration history
 ├── generated/prisma/      # Generated client (gitignored)
 ├── types/                 # Ambient TypeScript declarations
 ├── .env.example           # Connection string template
@@ -160,6 +176,7 @@ Planned additions: `plugins/` (Fastify API), `domain/` (pure streak logic), and 
 ## Documentation
 
 - [Requirements (PDF copy)](docs/requirements.md)
+- [API reference](docs/api.md)
 - [Architecture](docs/architecture.md)
 - [Data model](docs/data-model.md)
 - [Task breakdown](docs/task-breakdown.md)
