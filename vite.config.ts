@@ -11,9 +11,9 @@ const config = {
     external: ['use-sync-external-store'],
   },
   optimizeDeps: {
-    // @fastify/react serves $app/* as virtual modules. Vite's cold-start
-    // scanner cannot resolve them from index.html, so skip discovery.
-    noDiscovery: true,
+    // index.html imports the virtual $app/mount.js, which Vite's dep scanner
+    // cannot resolve on disk. Scan the real source files instead.
+    entries: ['pages/**/*.{ts,tsx}', 'layouts/**/*.{ts,tsx}', 'components/**/*.{ts,tsx}'],
   },
 } satisfies UserConfig
 
