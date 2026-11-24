@@ -1,15 +1,29 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 
+import StatusMessage from '../ui/StatusMessage'
+import { api } from '../../lib/api'
+import { useApiMutation } from '../../lib/useApi'
 import { loginSchema, type LoginFieldErrors } from '../../schemas/login'
 
 export default function LoginForm() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [errors, setErrors] = useState<LoginFieldErrors>({})
+  const [generalError, setGeneralError] = useState('')
   const [message, setMessage] = useState('')
+  const [redirecting, setRedirecting] = useState(false)
+  const login = useApiMutation(api.login)
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  useEffect(() => {
+    if (!redirecting) return
+
+    const timer = window.setTimeout(() => window.location.assign('/me'), 700)
+    return () => window.clearTimeout(timer)
+  }, [redirecting])
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    setGeneralError('')
     setMessage('')
 
     const result = loginSchema.safeParse({ email, password })
@@ -24,7 +38,23 @@ export default function LoginForm() {
     }
 
     setErrors({})
-    setMessage('Sign-in will be available once the API is connected.')
+    const response = await login.run(result.data.email, result.data.password)
+
+    if (!response.ok) {
+      if (response.error) {
+        setErrors({
+          email: response.error.fieldErrors.email,
+          password: response.error.fieldErrors.password,
+        })
+        setGeneralError(
+          Object.keys(response.error.fieldErrors).length > 0 ? '' : response.error.message,
+        )
+      }
+      return
+    }
+
+    setMessage('Signed in. Taking you to your dashboard…')
+    setRedirecting(true)
   }
 
   const fieldBase =
@@ -52,6 +82,7 @@ export default function LoginForm() {
             autoComplete="email"
             placeholder="you@example.com"
             value={email}
+            disabled={login.loading || redirecting}
             onChange={(event) => {
               setEmail(event.target.value)
               setErrors((current) => ({ ...current, email: undefined }))
@@ -78,6 +109,7 @@ export default function LoginForm() {
             autoComplete="current-password"
             placeholder="••••••••"
             value={password}
+            disabled={login.loading || redirecting}
             onChange={(event) => {
               setPassword(event.target.value)
               setErrors((current) => ({ ...current, password: undefined }))
@@ -98,6 +130,7 @@ export default function LoginForm() {
             <input
               type="checkbox"
               name="remember"
+              disabled={login.loading || redirecting}
               className="h-4 w-4 rounded border-white/50 bg-white/20 text-cyan-700 accent-cyan-700 focus:ring-white/40"
             />
             Remember me
@@ -110,19 +143,23 @@ export default function LoginForm() {
 
         <button
           type="submit"
-          className="w-full rounded-xl bg-white px-4 py-3 text-sm font-semibold text-cyan-700 shadow-lg shadow-blue-900/20 transition hover:bg-cyan-50 focus:outline-none focus:ring-4 focus:ring-white/40"
+          disabled={login.loading || redirecting}
+          className="w-full rounded-xl bg-white px-4 py-3 text-sm font-semibold text-cyan-700 shadow-lg shadow-blue-900/20 transition hover:bg-cyan-50 focus:outline-none focus:ring-4 focus:ring-white/40 disabled:cursor-not-allowed disabled:opacity-70"
         >
-          Sign in
+          {login.loading || redirecting ? 'Signing in…' : 'Sign in'}
         </button>
       </form>
 
+      {generalError && (
+        <StatusMessage tone="error" variant="dark" className="mt-5">
+          {generalError}
+        </StatusMessage>
+      )}
+
       {message && (
-        <p
-          role="status"
-          className="mt-5 rounded-lg border border-white/30 bg-white/15 px-3 py-2 text-center text-sm text-white backdrop-blur-sm"
-        >
+        <StatusMessage tone="success" variant="dark" className="mt-5">
           {message}
-        </p>
+        </StatusMessage>
       )}
 
       <p className="mt-8 text-center text-xs text-white/70">

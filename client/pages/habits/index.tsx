@@ -1,8 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
-import HabitForm from '../../components/habit/HabitForm'
+import HabitForm, { type HabitFormValues } from '../../components/habit/HabitForm'
 import HabitList from '../../components/habit/HabitList'
-import { initialHabits } from '../../data/habits'
+import StatusMessage from '../../components/ui/StatusMessage'
+import { api, type CreateHabitInput, type PublicHabit } from '../../lib/api'
+import { useApiMutation, useApiQuery } from '../../lib/useApi'
 
 export const layout = 'dashboard'
 
@@ -12,8 +14,58 @@ export function getMeta() {
   }
 }
 
+const PAGE_SIZE = 5
+
 export default function Habits() {
   const [showForm, setShowForm] = useState(false)
+  const [page, setPage] = useState(1)
+  const [habits, setHabits] = useState<PublicHabit[]>([])
+  const [success, setSuccess] = useState('')
+  const [deletingId, setDeletingId] = useState<string | null>(null)
+
+  const list = useApiQuery(`habits-${page}`, (signal) =>
+    api.listHabits({ page, limit: PAGE_SIZE }, signal),
+  )
+  const create = useApiMutation((values: CreateHabitInput) => api.createHabit(values))
+  const remove = useApiMutation((id: string) => api.deleteHabit(id))
+
+  useEffect(() => {
+    if (!list.data) return
+
+    const nextHabits = list.data.habits
+    setHabits((current) => (page === 1 ? nextHabits : [...current, ...nextHabits]))
+  }, [list.data, page])
+
+  function refresh() {
+    setSuccess('')
+    setPage(1)
+    setHabits([])
+    list.reload()
+  }
+
+  async function handleCreate(values: HabitFormValues) {
+    setSuccess('')
+    const response = await create.run(values as CreateHabitInput)
+
+    if (response.ok) {
+      setSuccess('Habit added.')
+      setShowForm(false)
+      create.reset()
+      refresh()
+    }
+  }
+
+  async function handleDelete(id: string) {
+    setSuccess('')
+    setDeletingId(id)
+    const response = await remove.run(id)
+    setDeletingId(null)
+
+    if (response.ok) {
+      setSuccess('Habit archived.')
+      refresh()
+    }
+  }
 
   return (
     <>
@@ -25,7 +77,11 @@ export default function Habits() {
         </div>
         <button
           type="button"
-          onClick={() => setShowForm((value) => !value)}
+          onClick={() => {
+            setShowForm((value) => !value)
+            create.reset()
+            setSuccess('')
+          }}
           aria-expanded={showForm}
           aria-controls="add-habit-form"
           className={`shrink-0 rounded-full px-4 py-2 text-xs font-semibold transition focus:outline-none focus:ring-4 ${
@@ -41,12 +97,74 @@ export default function Habits() {
       {showForm && (
         <HabitForm
           className="mt-5"
-          onClose={() => setShowForm(false)}
-          onSubmit={() => setShowForm(false)}
+          onClose={() => {
+            setShowForm(false)
+            create.reset()
+          }}
+          onSubmit={handleCreate}
+          submitting={create.loading}
+          errors={create.error?.fieldErrors}
         />
       )}
 
-      <HabitList habits={initialHabits} />
+      {success && (
+        <StatusMessage tone="success" className="mt-5">
+          {success}
+        </StatusMessage>
+      )}
+
+      {create.error && Object.keys(create.error.fieldErrors).length === 0 && (
+        <StatusMessage tone="error" className="mt-5">
+          {create.error.message}
+        </StatusMessage>
+      )}
+
+      {remove.error && (
+        <StatusMessage tone="error" className="mt-5">
+          {remove.error.message}
+        </StatusMessage>
+      )}
+
+      {list.loading && habits.length === 0 && (
+        <StatusMessage tone="loading" className="mt-6">
+          Loading habits…
+        </StatusMessage>
+      )}
+
+      {list.error && (
+        <StatusMessage tone="error" className="mt-6" onRetry={list.reload}>
+          {list.error.code === 'UNAUTHORIZED' ? 'Please sign in to view your habits.' : list.error.message}
+        </StatusMessage>
+      )}
+
+      {!list.loading && !list.error && (
+        <HabitList habits={habits} onDelete={handleDelete} deletingId={deletingId} />
+      )}
+
+      {list.loading && habits.length > 0 && (
+        <StatusMessage tone="loading" className="mt-4">
+          Loading more habits…
+        </StatusMessage>
+      )}
+
+      {list.data?.hasMore && !list.loading && (
+        <button
+          type="button"
+          onClick={() => setPage((value) => value + 1)}
+          className="mt-4 w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-cyan-700 transition hover:border-cyan-300 hover:bg-cyan-50 focus:outline-none focus:ring-4 focus:ring-cyan-100"
+        >
+          Load more
+        </button>
+      )}
+
+      {list.error?.code === 'UNAUTHORIZED' && (
+        <a
+          href="/"
+          className="mt-4 block text-center text-xs font-semibold text-cyan-700 underline-offset-4 hover:underline"
+        >
+          Go to sign in
+        </a>
+      )}
 
       <a
         href="/me"

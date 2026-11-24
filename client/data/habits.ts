@@ -1,66 +1,36 @@
-export type HabitType = 'build' | 'break'
+import type { HabitSchedule } from '../lib/api'
 
-export type Habit = {
-  id: string
-  name: string
-  type: HabitType
-  schedule: string
-  streak: string
-  done: boolean
-}
+export type HabitType = 'build' | 'break'
 
 export const typeLabels: Record<HabitType, string> = {
   build: 'Build',
   break: 'Break',
 }
 
-export const scheduleLabels: Record<string, string> = {
-  daily: 'Daily',
-  weekdays: 'Weekdays',
-  custom: 'Custom days',
+export const weekdayOptions = [
+  { value: 1, label: 'Mon' },
+  { value: 2, label: 'Tue' },
+  { value: 3, label: 'Wed' },
+  { value: 4, label: 'Thu' },
+  { value: 5, label: 'Fri' },
+  { value: 6, label: 'Sat' },
+  { value: 7, label: 'Sun' },
+] as const
+
+export function scheduleToValue(schedule: HabitSchedule): 'daily' | 'weekdays' | 'custom' {
+  if (schedule.kind === 'daily') return 'daily'
+
+  const isMonToFri = schedule.days.length === 5 && [1, 2, 3, 4, 5].every((day) => schedule.days.includes(day))
+  return isMonToFri ? 'weekdays' : 'custom'
 }
 
-export const initialHabits: Habit[] = [
-  {
-    id: 'morning-meditation',
-    name: 'Morning meditation',
-    type: 'build',
-    schedule: 'Daily',
-    streak: '12 day streak',
-    done: true,
-  },
-  {
-    id: 'read-20-pages',
-    name: 'Read 20 pages',
-    type: 'build',
-    schedule: 'Daily',
-    streak: '6 day streak',
-    done: false,
-  },
-  {
-    id: 'exercise',
-    name: 'Exercise',
-    type: 'build',
-    schedule: 'Mon, Wed, Fri',
-    streak: '3 day streak',
-    done: false,
-  },
-  {
-    id: 'no-doomscrolling',
-    name: 'No doomscrolling',
-    type: 'break',
-    schedule: 'Daily',
-    streak: '4 clean days',
-    done: true,
-  },
-]
+export function scheduleLabel(schedule: HabitSchedule): string {
+  if (schedule.kind === 'daily') return 'Daily'
 
-export function getHabitById(id: string | undefined): Habit | undefined {
-  return initialHabits.find((habit) => habit.id === id)
-}
+  const value = scheduleToValue(schedule)
+  if (value === 'weekdays') return 'Weekdays'
 
-export function getScheduleValue(schedule: string): string {
-  if (schedule === scheduleLabels.daily) return 'daily'
-  if (schedule === scheduleLabels.weekdays) return 'weekdays'
-  return 'custom'
+  return schedule.days
+    .map((day) => weekdayOptions.find((option) => option.value === day)?.label ?? String(day))
+    .join(', ')
 }

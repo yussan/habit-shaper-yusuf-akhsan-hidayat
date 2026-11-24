@@ -1,15 +1,6 @@
-import { initialHabits } from './habits'
+import type { GoalMetric, GoalPeriod, GoalStatus } from '../lib/api'
 
-export type GoalStatus = 'active' | 'achieved' | 'missed'
-
-export type Goal = {
-  id: string
-  name: string
-  habitId: string
-  targetDays: number
-  progress: number
-  status: GoalStatus
-}
+export type { GoalMetric, GoalPeriod, GoalStatus }
 
 export const statusLabels: Record<GoalStatus, string> = {
   active: 'Active',
@@ -17,33 +8,15 @@ export const statusLabels: Record<GoalStatus, string> = {
   missed: 'Missed',
 }
 
-export const initialGoals: Goal[] = [
-  {
-    id: 'meditate-20-days',
-    name: 'Meditate 20 days',
-    habitId: 'morning-meditation',
-    targetDays: 20,
-    progress: 12,
-    status: 'active',
-  },
-  {
-    id: 'read-100-pages',
-    name: 'Read 100 pages',
-    habitId: 'read-20-pages',
-    targetDays: 30,
-    progress: 18,
-    status: 'active',
-  },
-  {
-    id: '30-clean-days',
-    name: '30 clean days',
-    habitId: 'no-doomscrolling',
-    targetDays: 30,
-    progress: 30,
-    status: 'achieved',
-  },
-]
+export const metricLabels: Record<GoalMetric, string> = {
+  streak_days: 'Streak days',
+  weekly_rate: 'Weekly rate',
+  total_days: 'Total days',
+  max_relapses: 'Max relapses',
+}
 
-export function getHabitName(habitId: string): string {
-  return initialHabits.find((habit) => habit.id === habitId)?.name ?? 'Unknown habit'
+export const periodLabels: Record<GoalPeriod, string> = {
+  weekly: 'Weekly',
+  monthly: 'Monthly',
+  overall: 'Overall',
 }

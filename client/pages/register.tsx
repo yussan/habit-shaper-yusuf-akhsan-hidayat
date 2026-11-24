@@ -1,6 +1,9 @@
 import { useState, type FormEvent } from 'react'
 
 import TextField from '../components/form/TextField'
+import StatusMessage from '../components/ui/StatusMessage'
+import { api } from '../lib/api'
+import { useApiMutation } from '../lib/useApi'
 import { registerSchema, type RegisterFieldErrors } from '../schemas/register'
 
 export const layout = 'register'
@@ -13,16 +16,20 @@ export function getMeta() {
 
 export default function Register() {
   const [errors, setErrors] = useState<RegisterFieldErrors>({})
+  const [generalError, setGeneralError] = useState('')
   const [message, setMessage] = useState('')
+  const register = useApiMutation(api.register)
 
   function clearError(field: keyof RegisterFieldErrors) {
     setErrors((current) => ({ ...current, [field]: undefined }))
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const formData = new FormData(event.currentTarget)
+    setGeneralError('')
+    setMessage('')
 
+    const formData = new FormData(event.currentTarget)
     const result = registerSchema.safeParse({
       name: String(formData.get('name') ?? ''),
       email: String(formData.get('email') ?? ''),
@@ -38,12 +45,28 @@ export default function Register() {
         password: fieldErrors.password?.[0],
         confirmPassword: fieldErrors.confirmPassword?.[0],
       })
-      setMessage('')
       return
     }
 
     setErrors({})
-    setMessage('Account creation will be available once the API is connected.')
+    const response = await register.run(result.data)
+
+    if (!response.ok) {
+      if (response.error) {
+        setErrors({
+          name: response.error.fieldErrors.name,
+          email: response.error.fieldErrors.email,
+          password: response.error.fieldErrors.password,
+          confirmPassword: response.error.fieldErrors.confirmPassword,
+        })
+        setGeneralError(
+          Object.keys(response.error.fieldErrors).length > 0 ? '' : response.error.message,
+        )
+      }
+      return
+    }
+
+    setMessage('Account created. You can sign in now.')
   }
 
   return (
@@ -97,19 +120,29 @@ export default function Register() {
 
         <button
           type="submit"
-          className="w-full rounded-xl bg-cyan-600 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-cyan-600/25 transition hover:bg-cyan-700 focus:outline-none focus:ring-4 focus:ring-cyan-200"
+          disabled={register.loading}
+          className="w-full rounded-xl bg-cyan-600 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-cyan-600/25 transition hover:bg-cyan-700 focus:outline-none focus:ring-4 focus:ring-cyan-200 disabled:cursor-not-allowed disabled:opacity-70"
         >
-          Create account
+          {register.loading ? 'Creating account…' : 'Create account'}
         </button>
       </form>
 
+      {generalError && (
+        <StatusMessage tone="error" className="mt-5">
+          {generalError}
+        </StatusMessage>
+      )}
+
       {message && (
-        <p
-          role="status"
-          className="mt-5 rounded-lg border border-cyan-200 bg-cyan-50 px-3 py-2 text-center text-sm font-medium text-cyan-700"
-        >
-          {message}
-        </p>
+        <div className="mt-5 space-y-3">
+          <StatusMessage tone="success">{message}</StatusMessage>
+          <a
+            href="/"
+            className="block text-center text-sm font-semibold text-cyan-700 underline-offset-4 hover:underline"
+          >
+            Continue to sign in
+          </a>
+        </div>
       )}
 
       <p className="mt-8 text-center text-xs text-slate-500">
