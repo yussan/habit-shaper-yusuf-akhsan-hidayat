@@ -1,29 +1,42 @@
 import { useState, type FormEvent } from 'react'
 
+import { loginSchema, type LoginFieldErrors } from '../../schemas/login'
+
 export default function LoginForm() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [errors, setErrors] = useState<LoginFieldErrors>({})
   const [message, setMessage] = useState('')
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setMessage('')
 
-    if (!email.trim() || !password.trim()) {
-      setMessage('Please enter both your email and password.')
+    const result = loginSchema.safeParse({ email, password })
+
+    if (!result.success) {
+      const fieldErrors = result.error.flatten().fieldErrors
+      setErrors({
+        email: fieldErrors.email?.[0],
+        password: fieldErrors.password?.[0],
+      })
       return
     }
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setMessage('Please enter a valid email address.')
-      return
-    }
-
+    setErrors({})
     setMessage('Sign-in will be available once the API is connected.')
   }
 
-  const fieldClass =
-    'mt-2 w-full rounded-xl border border-white/40 bg-white/15 px-4 py-3 text-sm text-white outline-none backdrop-blur-sm transition placeholder:text-white/60 focus:border-white focus:bg-white/25 focus:ring-4 focus:ring-white/20'
+  const fieldBase =
+    'mt-2 w-full rounded-xl border px-4 py-3 text-sm text-white outline-none backdrop-blur-sm transition focus:ring-4'
+  const fieldClass = (invalid: boolean) =>
+    `${fieldBase} ${
+      invalid
+        ? 'border-red-400/90 bg-red-500/10 placeholder:text-red-200/70 focus:border-red-300 focus:ring-red-400/30'
+        : 'border-white/40 bg-white/15 placeholder:text-white/60 focus:border-white focus:bg-white/25 focus:ring-white/20'
+    }`
+  const errorClass =
+    'mt-1.5 rounded-md border border-red-200 bg-red-50 px-2 py-1 text-[11px] font-semibold text-red-700'
 
   return (
     <div className="w-full">
@@ -39,9 +52,19 @@ export default function LoginForm() {
             autoComplete="email"
             placeholder="you@example.com"
             value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            className={fieldClass}
+            onChange={(event) => {
+              setEmail(event.target.value)
+              setErrors((current) => ({ ...current, email: undefined }))
+            }}
+            aria-invalid={Boolean(errors.email)}
+            aria-describedby={errors.email ? 'email-error' : undefined}
+            className={fieldClass(Boolean(errors.email))}
           />
+          {errors.email && (
+            <p id="email-error" role="alert" className={errorClass}>
+              {errors.email}
+            </p>
+          )}
         </div>
 
         <div>
@@ -55,9 +78,19 @@ export default function LoginForm() {
             autoComplete="current-password"
             placeholder="••••••••"
             value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            className={fieldClass}
+            onChange={(event) => {
+              setPassword(event.target.value)
+              setErrors((current) => ({ ...current, password: undefined }))
+            }}
+            aria-invalid={Boolean(errors.password)}
+            aria-describedby={errors.password ? 'password-error' : undefined}
+            className={fieldClass(Boolean(errors.password))}
           />
+          {errors.password && (
+            <p id="password-error" role="alert" className={errorClass}>
+              {errors.password}
+            </p>
+          )}
         </div>
 
         <div className="flex items-center justify-between">

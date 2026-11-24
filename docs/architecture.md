@@ -57,7 +57,56 @@ flowchart LR
 
 ## 4. Repository Structure
 
-WIP
+```
+habit-shaper/
+├── server.ts                    # Fastify entrypoint: SSR pages + REST API
+├── vite.config.ts               # Vite used by @fastify/vite (client + SSR builds)
+├── package.json / pnpm-lock.yaml
+├── .env.example                 # placeholder config; no real .env is committed
+├── compose.yml / Dockerfile     # single `docker compose up` (planned)
+├── migrations/                  # schema + seed bootstrap on first boot (planned)
+├── docs/
+│   ├── requirements.md          # PDF source of truth (read-only)
+│   ├── architecture.md
+│   ├── data-model.md
+│   └── task-breakdown.md
+└── client/
+    ├── index.html               # mounts /$app/mount.js (absolute path for nested routes)
+    ├── base.css                 # Tailwind v4 entry (`@import 'tailwindcss'` + @source)
+    ├── assets/                  # static assets (logo.svg)
+    ├── pages/                   # file-based routes discovered by @fastify/react
+    │   ├── index.tsx            # / — sign in
+    │   ├── register.tsx         # /register
+    │   ├── me.tsx               # /me — dashboard
+    │   ├── goals.tsx            # /goals
+    │   └── habits/
+    │       ├── index.tsx        # /habits
+    │       └── [id].tsx         # /habits/:id — edit habit
+    ├── layouts/                 # named `layout` exports referenced by pages
+    │   ├── default.tsx          # auth shell
+    │   ├── register.tsx
+    │   └── dashboard.tsx
+    ├── components/
+    │   ├── layout/MobileShell.tsx  # shared mobile frame (auth/app variants)
+    │   ├── form/                # TextField, SelectField, LoginForm
+    │   ├── habit/               # HabitForm, HabitList
+    │   └── goal/                # GoalForm, GoalList
+    ├── data/                    # typed seed data + lookup helpers (demo only)
+    │   ├── habits.ts
+    │   └── goals.ts
+    └── schemas/                 # Zod schemas — single source of truth for validation
+        └── login.ts             # loginSchema, LoginInput, LoginFieldErrors
+```
+
+### `client/schemas/`
+
+Validation lives in `client/schemas/`, one file per domain (`login.ts` today; `register.ts`, `habit.ts`, and `goal.ts` as the API is added). Each file exports:
+
+- a named `xSchema` built with Zod (e.g. `loginSchema`),
+- input types inferred with `z.infer` (e.g. `LoginInput`),
+- a field-error type for mapping issues to the UI (e.g. `LoginFieldErrors`).
+
+Forms call `schema.safeParse(values)` and map `error.flatten().fieldErrors` to per-field messages with `aria-invalid` / `role="alert"`. Because this is a single SSR monolith, server route handlers can import the same schema from `client/schemas/` to validate request bodies, so client and server rules never drift. If the client is ever split into a separate package, move this directory to a shared workspace and update both import paths.
 
 ## 5. Domain Model
 
@@ -157,7 +206,7 @@ Secrets are injected at runtime via environment variables documented in `.env.ex
 
 ## 12. Current State & Adoption Path
 
-The repository currently contains the `@fastify/react` starter scaffold, converted to TypeScript: `client/` with one static page and a Suspense layout, root `server.ts` with an in-memory `todoList`, no database, no authentication, and no Docker setup. The SSR monolith described in this document is the intended shape — it is **not** being replaced by a separate SPA + API deployment.
+The repository is the `@fastify/react` starter scaffold converted to TypeScript. The static UI is in place (`/`, `/register`, `/me`, `/habits`, `/habits/:id`, `/goals`) with shared components in `client/components/`, demo data in `client/data/`, and Zod validation in `client/schemas/`; root `server.ts` still has only the in-memory `todoList` sample endpoint. There is no database, real authentication, persistence, or Docker setup yet. The SSR monolith described in this document is the intended shape — it is **not** being replaced by a separate SPA + API deployment.
 
 Steps to reach the target architecture:
 

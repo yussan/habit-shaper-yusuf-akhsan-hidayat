@@ -71,6 +71,7 @@ Implementation checklist for the coding test, ordered so that **all planning is 
 - [x] `client/layouts/register.tsx`: auth variant of `MobileShell`
 - [x] `client/layouts/dashboard.tsx`: app variant of `MobileShell` for `/me`
 - [x] `client/pages/index.tsx`: sign-in page (kept at `/`)
+- [x] `client/schemas/login.ts`: Zod schema for login (required email/password, email format) with per-field errors
 - [x] `client/pages/me.tsx`: static dashboard with streaks and weekly rates, reusing `HabitList`
 - [x] `client/components/form/TextField.tsx`: reusable text field used by register and habit forms
 - [x] `client/components/form/SelectField.tsx`: select styled to match `TextField`, used by habit forms
