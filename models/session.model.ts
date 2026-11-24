@@ -7,3 +7,10 @@ export type CreateSessionInput = {
   tokenHash: string
   expiresAt: Date
 }
+
+/** Raw token returned once to the login client; only its hash is stored. */
+export type SessionTokenData = {
+  token: string
+  tokenType: 'Bearer'
+  expiresAt: string
+}

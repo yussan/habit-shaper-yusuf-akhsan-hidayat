@@ -129,7 +129,7 @@ During `pnpm dev`, migrations are skipped by default so UI work does not require
 
 ### API
 
-`POST /api/auth/login` is available. Send JSON with `email` and `password`; a successful response sets an `HttpOnly` session cookie and returns the public user:
+`POST /api/auth/login` is available. Send JSON with `email` and `password`; a successful response sets an `HttpOnly` session cookie and returns the raw token plus the public user:
 
 ```bash
 curl -i -X POST http://localhost:3000/api/auth/login \

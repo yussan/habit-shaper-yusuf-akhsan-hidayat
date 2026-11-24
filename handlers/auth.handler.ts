@@ -4,7 +4,11 @@ import type { FastifyReply, FastifyRequest } from 'fastify'
 import bcrypt from 'bcryptjs'
 
 import { loginSchema } from '../client/schemas/login'
-import { SESSION_COOKIE_NAME, SESSION_TTL_SECONDS } from '../models/session.model'
+import {
+  SESSION_COOKIE_NAME,
+  SESSION_TTL_SECONDS,
+  type SessionTokenData,
+} from '../models/session.model'
 import { toPublicUser } from '../models/user.model'
 import { createSession } from '../repositories/session.repository'
 import { findAuthUserByEmail } from '../repositories/user.repository'
@@ -66,5 +70,11 @@ export async function loginHandler(request: FastifyRequest, reply: FastifyReply)
 
   reply.header('Set-Cookie', cookieParts.join('; '))
 
-  return reply.send({ data: { user: toPublicUser(user) } })
+  const session: SessionTokenData = {
+    token,
+    tokenType: 'Bearer',
+    expiresAt: expiresAt.toISOString(),
+  }
+
+  return reply.send({ data: { session, user: toPublicUser(user) } })
 }

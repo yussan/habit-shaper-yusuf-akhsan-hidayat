@@ -8,7 +8,7 @@ HTTP contract for the Fastify API mounted under `/api`. All examples use the loc
 
 - **Content type:** `application/json` for requests and responses.
 - **Base URL:** `http://localhost:3000` in development.
-- **Authentication:** all endpoints except `/api/auth/*` require the `habit_shaper_session` cookie returned by login.
+- **Authentication:** all endpoints except `/api/auth/*` will require either the `habit_shaper_session` cookie or `Authorization: Bearer <token>` from login. Cookie handling is implemented; protected endpoints are still planned.
 - **Envelope:**
   - Success: `{ "data": ... }`
   - Error: `{ "error": { "code": "...", "message": "...", "fieldErrors"? } }`
@@ -75,11 +75,16 @@ Sets an `HttpOnly` cookie:
 set-cookie: habit_shaper_session=<token>; HttpOnly; Path=/; SameSite=Lax; Max-Age=604800
 ```
 
-Response body:
+Response body. The `token` is the same value as the cookie and is returned once so clients that prefer `Authorization: Bearer <token>` can use it when protected endpoints are wired:
 
 ```json
 {
   "data": {
+    "session": {
+      "token": "QUWySuIuMUgGLxsG32poT9YVkOyrdCVPAQ9fHi6v2zY",
+      "tokenType": "Bearer",
+      "expiresAt": "2026-12-01T20:36:45.000Z"
+    },
     "user": {
       "id": "1",
       "email": "demo@habitshaper.test",
@@ -88,6 +93,8 @@ Response body:
   }
 }
 ```
+
+Only the SHA-256 hash of this token is stored in `sessions`; the raw token is never persisted.
 
 **Errors**
 
