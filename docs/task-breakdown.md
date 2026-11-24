@@ -66,10 +66,23 @@ Implementation checklist for the coding test, ordered so that **all planning is 
 ## Phase 5 — SSR UI
 
 - [ ] `client/context.ts`: SSR-safe Valtio store initializer
-- [ ] `client/layouts/default.tsx`: shared shell and navigation
-- [ ] `client/pages/index.tsx`: dashboard with streaks and weekly rates
-- [ ] `client/pages/habits/`: list and detail pages with check-in/relapse actions
-- [ ] `client/pages/goals.tsx`: goal management
+- [x] `client/components/layout/MobileShell.tsx`: shared mobile shell for register and dashboard
+- [x] `client/layouts/default.tsx`: mobile sign-in shell
+- [x] `client/layouts/register.tsx`: auth variant of `MobileShell`
+- [x] `client/layouts/dashboard.tsx`: app variant of `MobileShell` for `/me`
+- [x] `client/pages/index.tsx`: sign-in page (kept at `/`)
+- [x] `client/pages/me.tsx`: static dashboard with streaks and weekly rates, reusing `HabitList`
+- [x] `client/components/form/TextField.tsx`: reusable text field used by register and habit forms
+- [x] `client/components/form/SelectField.tsx`: select styled to match `TextField`, used by habit forms
+- [x] `client/components/habit/HabitForm.tsx`: shared add/edit habit form used by both list and detail pages
+- [x] `client/components/habit/HabitList.tsx`: reusable habit list with Done toggle and ellipsis menu (Edit/Delete)
+- [x] `client/pages/habits/index.tsx`: static page with toggle add form and `HabitList`
+- [x] `client/pages/habits/[id].tsx`: edit form pre-filled from shared habit data (save is demo-only; check-in/relapse actions pending)
+- [x] `client/data/habits.ts`: shared habit types, seed data, and lookup helpers
+- [x] `client/pages/goals.tsx`: goal management page with add/edit/delete (demo-only local state)
+- [x] `client/data/goals.ts`: shared goal types, seed data, and status labels
+- [x] `client/components/goal/GoalForm.tsx`: add/edit goal form with linked-habit picker
+- [x] `client/components/goal/GoalList.tsx`: goal list with progress bars and ellipsis Edit/Delete menu
 - [ ] `getData` hooks for initial SSR data; typed `client/api/` wrapper for mutations
 - [ ] Responsive layout, accessible controls (`alt`, `lang`, keyboard)
 - [ ] Commit: `feat: build habit dashboard and management pages`
