@@ -17,7 +17,7 @@ const weekdayNumbers = z
   .max(7)
   .refine((days) => new Set(days).size === days.length, 'Days must be unique')
 
-const scheduleSchema = z.union([
+export const scheduleSchema = z.union([
   z
     .object({ kind: z.literal('daily') })
     .transform((): HabitSchedule => ({ kind: 'daily' })),
@@ -30,17 +30,40 @@ const scheduleSchema = z.union([
     .transform((): HabitSchedule => ({ kind: 'weekdays', days: [1, 2, 3, 4, 5] })),
 ])
 
+const nameField = z
+  .string()
+  .trim()
+  .min(1, 'Habit name is required')
+  .max(120, 'Use 120 characters or fewer')
+
+const colorField = z
+  .string()
+  .trim()
+  .regex(/^#[0-9a-fA-F]{6}$/, 'Use a 6-digit hex color, e.g. #06b6d4')
+
 export const createHabitSchema = z.object({
-  name: z.string().trim().min(1, 'Habit name is required').max(120, 'Use 120 characters or fewer'),
+  name: nameField,
   type: z.enum(['build', 'break']),
   schedule: scheduleSchema,
   description: z.string().trim().max(2000).nullish().transform((value) => value ?? null),
-  color: z
-    .string()
-    .trim()
-    .regex(/^#[0-9a-fA-F]{6}$/, 'Use a 6-digit hex color, e.g. #06b6d4')
-    .nullish()
-    .transform((value) => value ?? null),
+  color: colorField.nullish().transform((value) => value ?? null),
 })
 
 export type CreateHabitInput = z.infer<typeof createHabitSchema>
+
+export const updateHabitSchema = z
+  .object({
+    name: nameField.optional(),
+    schedule: scheduleSchema.optional(),
+    description: z.string().trim().max(2000).nullable().optional(),
+    color: colorField.nullable().optional(),
+  })
+  .refine((data) => Object.keys(data).length > 0, 'Provide at least one field to update')
+
+export type UpdateHabitInput = z.infer<typeof updateHabitSchema>
+
+export const habitIdParamsSchema = z.object({
+  id: z.string().regex(/^\d+$/, 'Use a numeric habit id'),
+})
+
+export type HabitIdParams = z.infer<typeof habitIdParamsSchema>

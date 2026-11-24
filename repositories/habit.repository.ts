@@ -1,5 +1,9 @@
 import { prisma } from '../lib/prisma'
-import type { CreateHabitInput, HabitListQuery } from '../client/schemas/habit'
+import type {
+  CreateHabitInput,
+  HabitListQuery,
+  UpdateHabitInput,
+} from '../client/schemas/habit'
 
 export async function listHabits(userId: bigint, { page, limit }: HabitListQuery) {
   const where = { userId, archivedAt: null }
@@ -28,5 +32,36 @@ export async function createHabit(userId: bigint, input: CreateHabitInput) {
       description: input.description,
       color: input.color,
     },
+  })
+}
+
+function findOwnedActiveHabit(userId: bigint, id: bigint) {
+  return prisma.habit.findFirst({ where: { id, userId, archivedAt: null } })
+}
+
+export async function updateOwnedHabit(userId: bigint, id: bigint, input: UpdateHabitInput) {
+  const existing = await findOwnedActiveHabit(userId, id)
+
+  if (!existing) return null
+
+  return prisma.habit.update({
+    where: { id },
+    data: {
+      ...(input.name !== undefined ? { name: input.name } : {}),
+      ...(input.schedule !== undefined ? { schedule: input.schedule } : {}),
+      ...(input.description !== undefined ? { description: input.description } : {}),
+      ...(input.color !== undefined ? { color: input.color } : {}),
+    },
+  })
+}
+
+export async function archiveOwnedHabit(userId: bigint, id: bigint) {
+  const existing = await findOwnedActiveHabit(userId, id)
+
+  if (!existing) return null
+
+  return prisma.habit.update({
+    where: { id },
+    data: { archivedAt: new Date() },
   })
 }

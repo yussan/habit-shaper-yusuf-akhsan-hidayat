@@ -60,11 +60,13 @@ Implementation checklist for the coding test, ordered so that **all planning is 
 - [x] `POST /api/auth/login`: route/handler/repository/model layers, Zod + bcrypt verification, SHA-256 session token in an `HttpOnly` cookie
 - [x] `GET /api/habits`: Bearer-token auth middleware, `page`/`limit` load-more pagination, ownership-scoped query
 - [x] `POST /api/habits`: Zod-validated creation with normalized daily/weekday schedules and ownership scoping
+- [x] `PATCH /api/habits/:id`: partial updates with ownership scoping; `type` stays immutable
+- [x] `DELETE /api/habits/:id`: soft archive with ownership scoping (no hard deletes)
 - [x] `GET /api/dashboard`: single response with summary cards and ISO week chart; habits excluded because `GET /api/habits` owns them
 - [x] `GET /api/goals`: read-only goal list with derived progress/status, `habitId`/`status` filters, and shared habit-day math
 - [x] `docs/api.md`: method/path, query parameters, payloads, success/error responses, and curl examples for the full v1 API surface
 - [ ] `POST /api/auth/register` and `/api/auth/logout` with the same layering
-- [ ] Habit read-one/update/archive, check-ins, relapses, and summary endpoints
+- [ ] Habit read-one, check-ins, relapses, and summary endpoints
 - [ ] Goal create/update/delete endpoints
 - [ ] `plugins/api/dashboard.ts`: aggregated overview
 - [ ] Zod validation for every body/query; consistent `{ data }` / `{ error }` envelope

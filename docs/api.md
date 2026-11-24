@@ -2,13 +2,13 @@
 
 HTTP contract for the Fastify API mounted under `/api`. All examples use the local development server at `http://localhost:3000`.
 
-> **Status:** `POST /api/auth/login`, `GET`/`POST /api/habits`, `GET /api/dashboard`, and `GET /api/goals` are implemented. The other endpoints below are the planned v1 contract and are labelled **Planned**; their payloads and responses show the intended shape.
+> **Status:** `POST /api/auth/login`, `GET`/`POST`/`PATCH`/`DELETE /api/habits`, `GET /api/dashboard`, and `GET /api/goals` are implemented. The other endpoints below are the planned v1 contract and are labelled **Planned**; their payloads and responses show the intended shape.
 
 ## Conventions
 
 - **Content type:** `application/json` for requests and responses.
 - **Base URL:** `http://localhost:3000` in development.
-- **Authentication:** protected endpoints accept `Authorization: Bearer <token>` from login, or the equivalent `habit_shaper_session` cookie. `GET`/`POST /api/habits`, `GET /api/dashboard`, and `GET /api/goals` are the implemented protected endpoints; the rest are still planned.
+- **Authentication:** protected endpoints accept `Authorization: Bearer <token>` from login, or the equivalent `habit_shaper_session` cookie. `GET`/`POST`/`PATCH`/`DELETE /api/habits`, `GET /api/dashboard`, and `GET /api/goals` are the implemented protected endpoints; the rest are still planned.
 - **Envelope:**
   - Success: `{ "data": ... }`
   - Error: `{ "error": { "code": "...", "message": "...", "fieldErrors"? } }`
@@ -516,6 +516,141 @@ curl -i -X POST http://localhost:3000/api/habits \
   -d '{"name":"Learn Mandarin","type":"build","schedule":{"kind":"weekdays","days":[1,3,5]},"color":"#8b5cf6"}'
 ```
 
+### `PATCH /api/habits/:id`
+
+Update editable fields of one of the signed-in user's active habits. `type` is immutable, and at least one field must be supplied. Protected endpoint.
+
+**Headers**
+
+| Name | Required | Value |
+| --- | --- | --- |
+| `Authorization` | yes* | `Bearer <token>` from `POST /api/auth/login` |
+
+\* The `habit_shaper_session` cookie is accepted as an alternative.
+
+**Path parameters**
+
+| Name | Required | Format |
+| --- | --- | --- |
+| `id` | yes | numeric habit id |
+
+**Sample payload**
+
+```json
+{
+  "name": "Morning meditation (20 min)",
+  "description": "Twenty quiet minutes",
+  "color": "#22d3ee",
+  "schedule": { "kind": "weekdays", "days": [1, 3, 5] }
+}
+```
+
+All fields are optional, but the body cannot be empty. `schedule` accepts the same shapes as `POST /api/habits`. Omitted fields are left unchanged; explicitly passing `null` for `description` or `color` clears it.
+
+**Success — `200 OK`**
+
+```json
+{
+  "data": {
+    "habit": {
+      "id": "13",
+      "name": "Morning meditation (20 min)",
+      "type": "build",
+      "schedule": { "kind": "weekdays", "days": [1, 3, 5] },
+      "description": "Twenty quiet minutes",
+      "color": "#22d3ee",
+      "archivedAt": null,
+      "createdAt": "2026-11-24T21:25:14.000Z"
+    }
+  }
+}
+```
+
+**Errors**
+
+`400 Bad Request` — invalid id or payload:
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Invalid habit payload",
+    "fieldErrors": { "form": "Provide at least one field to update" }
+  }
+}
+```
+
+`401 Unauthorized` — missing, invalid, or expired token. `404 Not Found` — the habit does not exist, belongs to another user, or is already archived:
+
+```json
+{
+  "error": { "code": "NOT_FOUND", "message": "Habit not found" }
+}
+```
+
+**Sample curl**
+
+```bash
+TOKEN='paste data.session.token from login'
+
+curl -i -X PATCH http://localhost:3000/api/habits/13 \
+  -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Morning meditation (20 min)","color":"#22d3ee"}'
+```
+
+### `DELETE /api/habits/:id`
+
+Archive a habit. This is a soft delete: logs and goals keep their link, and the habit disappears from `GET /api/habits`. No hard delete is exposed. Protected endpoint.
+
+**Headers**
+
+| Name | Required | Value |
+| --- | --- | --- |
+| `Authorization` | yes* | `Bearer <token>` from `POST /api/auth/login` |
+
+\* The `habit_shaper_session` cookie is accepted as an alternative.
+
+**Path parameters**
+
+| Name | Required | Format |
+| --- | --- | --- |
+| `id` | yes | numeric habit id |
+
+**Query parameters:** none. **Payload:** none.
+
+**Success — `200 OK`**
+
+```json
+{
+  "data": {
+    "habit": {
+      "id": "13",
+      "archivedAt": "2026-11-24T21:31:27.000Z"
+    }
+  }
+}
+```
+
+**Errors**
+
+`400 Bad Request` — invalid id. `401 Unauthorized` — missing, invalid, or expired token. `404 Not Found` — the habit does not exist, belongs to another user, or is already archived:
+
+```json
+{
+  "error": { "code": "NOT_FOUND", "message": "Habit not found" }
+}
+```
+
+**Sample curl**
+
+```bash
+TOKEN='paste data.session.token from login'
+
+curl -i -X DELETE http://localhost:3000/api/habits/13 \
+  -H "Authorization: Bearer $TOKEN"
+```
+
 ## Planned endpoints
 
 Use `curl -b cookies.txt` or `-H "Authorization: Bearer $TOKEN"` for all of these once logged in.
@@ -611,70 +746,6 @@ Read one habit.
 
 ```bash
 curl -i -b cookies.txt http://localhost:3000/api/habits/1
-```
-
-### `PATCH /api/habits/:id`
-
-Update editable habit fields. `type` is immutable after creation.
-
-**Query parameters:** none.
-
-**Sample payload**
-
-```json
-{
-  "name": "Morning meditation (20 min)",
-  "description": "Twenty quiet minutes",
-  "color": "#22d3ee"
-}
-```
-
-**Success — `200 OK`**
-
-```json
-{
-  "data": {
-    "habit": {
-      "id": "1",
-      "name": "Morning meditation (20 min)",
-      "type": "build",
-      "description": "Twenty quiet minutes",
-      "color": "#22d3ee"
-    }
-  }
-}
-```
-
-**Errors:** `400 VALIDATION_ERROR`, `401 UNAUTHORIZED`, `404 NOT_FOUND`.
-
-**Sample curl**
-
-```bash
-curl -i -b cookies.txt -X PATCH http://localhost:3000/api/habits/1 \
-  -H 'Content-Type: application/json' \
-  -d '{"name":"Morning meditation (20 min)","color":"#22d3ee"}'
-```
-
-### `DELETE /api/habits/:id`
-
-Archive a habit. No hard deletes are exposed.
-
-**Query parameters:** none. **Payload:** none.
-
-**Success — `200 OK`**
-
-```json
-{
-  "data": { "habit": { "id": "1", "archivedAt": "2026-11-25T04:00:00.000Z" } }
-}
-```
-
-**Errors:** `401 UNAUTHORIZED`, `404 NOT_FOUND`, `409 CONFLICT` if an active goal still references the habit.
-
-**Sample curl**
-
-```bash
-curl -i -b cookies.txt -X DELETE http://localhost:3000/api/habits/1
 ```
 
 ### `POST /api/habits/:id/check-ins`
