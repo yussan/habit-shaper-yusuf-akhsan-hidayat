@@ -146,7 +146,14 @@ curl -i -H "Authorization: Bearer $TOKEN" \
   'http://localhost:3000/api/habits?page=1&limit=20'
 ```
 
-Both endpoints are split into `routes/`, `handlers/`, `repositories/`, and `models/`; auth resolution lives in `middlewares/`. Register/logout and the remaining habit/goal APIs are still planned.
+`GET /api/dashboard` returns the summary cards and weekly chart in one response. It deliberately omits habits — use `GET /api/habits` for those:
+
+```bash
+curl -i -H "Authorization: Bearer $TOKEN" \
+  'http://localhost:3000/api/dashboard'
+```
+
+These endpoints are split into `routes/`, `handlers/`, `repositories/`, and `models/`; pure streak/date math lives in `domain/`, and auth resolution lives in `middlewares/`. Register/logout and the remaining habit/goal APIs are still planned.
 
 ### Containerized run (planned)
 
@@ -164,6 +171,7 @@ The requirements call for a single `docker compose up` from the repository root 
 │   ├── data/              # Demo data and lookups
 │   ├── schemas/           # Zod validation schemas
 │   └── index.html         # SSR shell
+├── domain/                # Pure date and dashboard derivation helpers
 ├── lib/                   # Server-only Prisma client and migration runner
 ├── routes/                # Fastify route registration
 ├── handlers/              # Validation, orchestration, HTTP responses

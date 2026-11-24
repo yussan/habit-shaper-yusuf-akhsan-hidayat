@@ -19,6 +19,7 @@
   },
   "include": [
     "server.ts",
+    "domain/**/*.ts",
     "lib/**/*.ts",
     "routes/**/*.ts",
     "handlers/**/*.ts",

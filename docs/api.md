@@ -2,13 +2,13 @@
 
 HTTP contract for the Fastify API mounted under `/api`. All examples use the local development server at `http://localhost:3000`.
 
-> **Status:** `POST /api/auth/login` and `GET /api/habits` are implemented. The other endpoints below are the planned v1 contract and are labelled **Planned**; their payloads and responses show the intended shape.
+> **Status:** `POST /api/auth/login`, `GET /api/habits`, and `GET /api/dashboard` are implemented. The other endpoints below are the planned v1 contract and are labelled **Planned**; their payloads and responses show the intended shape.
 
 ## Conventions
 
 - **Content type:** `application/json` for requests and responses.
 - **Base URL:** `http://localhost:3000` in development.
-- **Authentication:** protected endpoints accept `Authorization: Bearer <token>` from login, or the equivalent `habit_shaper_session` cookie. `GET /api/habits` is the first protected endpoint; the rest are still planned.
+- **Authentication:** protected endpoints accept `Authorization: Bearer <token>` from login, or the equivalent `habit_shaper_session` cookie. `GET /api/habits` and `GET /api/dashboard` are the implemented protected endpoints; the rest are still planned.
 - **Envelope:**
   - Success: `{ "data": ... }`
   - Error: `{ "error": { "code": "...", "message": "...", "fieldErrors"? } }`
@@ -207,6 +207,119 @@ TOKEN='paste data.session.token from login'
 
 curl -i -H "Authorization: Bearer $TOKEN" \
   'http://localhost:3000/api/habits?page=1&limit=5'
+```
+
+### `GET /api/dashboard`
+
+Everything needed for the dashboard screen in one response: the three summary cards and the current ISO week chart. Habits are intentionally **not** included — load them with `GET /api/habits`. Protected endpoint.
+
+**Headers**
+
+| Name | Required | Value |
+| --- | --- | --- |
+| `Authorization` | yes* | `Bearer <token>` from `POST /api/auth/login` |
+
+\* The `habit_shaper_session` cookie is accepted as an alternative.
+
+**Query parameters**
+
+| Name | Required | Format | Description |
+| --- | --- | --- | --- |
+| `date` | no | `YYYY-MM-DD` | Day to render; defaults to today in the signed-in user's timezone. |
+
+**Success — `200 OK`**
+
+```json
+{
+  "data": {
+    "date": "2026-11-24",
+    "timezone": "UTC",
+    "summary": {
+      "buildStreak": 12,
+      "cleanStreak": 4,
+      "weeklyRate": 86,
+      "scheduledDays": 7,
+      "activeDays": 6,
+      "missedDays": 1
+    },
+    "week": {
+      "from": "2026-11-23",
+      "to": "2026-11-29",
+      "completedDays": 1,
+      "partialDays": 1,
+      "missedDays": 0,
+      "futureDays": 5,
+      "idleDays": 0,
+      "days": [
+        {
+          "date": "2026-11-23",
+          "label": "M",
+          "state": "done",
+          "scheduled": 4,
+          "active": 4,
+          "rate": 100
+        },
+        {
+          "date": "2026-11-24",
+          "label": "T",
+          "state": "partial",
+          "scheduled": 3,
+          "active": 2,
+          "rate": 67
+        },
+        {
+          "date": "2026-11-25",
+          "label": "W",
+          "state": "future",
+          "scheduled": 4,
+          "active": 0,
+          "rate": 0
+        }
+      ]
+    }
+  }
+}
+```
+
+Only three week days are shown above for brevity; the API always returns all seven.
+
+**Field notes**
+
+- `summary.buildStreak` / `summary.cleanStreak` — highest current streak among active build / break habits. Unscheduled days are skipped.
+- `summary.weeklyRate` — `activeDays / scheduledDays` for elapsed days in the ISO week, rounded to a whole percentage. `scheduledDays` and `activeDays` count habit-days, not calendar days.
+- `week.days[].state` — `done`, `partial`, `missed`, `future`, or `idle`. Use `state` for styling and `rate` for bar height; no CSS classes are returned.
+- `week.days[].active` — successful habit-days. A break habit is successful on a day without an active relapse; future days are always `0`.
+- Archived habits are excluded. Streaks and rates read effective log state, so a `remove` event undoes the matching `add`.
+
+**Errors**
+
+`401 Unauthorized` — missing, invalid, or expired token:
+
+```json
+{
+  "error": { "code": "UNAUTHORIZED", "message": "Sign in required" }
+}
+```
+
+`400 Bad Request` — invalid `date`:
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Invalid query parameters",
+    "fieldErrors": { "date": "Use a valid YYYY-MM-DD date" }
+  }
+}
+```
+
+**Sample curl**
+
+```bash
+TOKEN='paste data.session.token from login'
+
+curl -i -H "Authorization: Bearer $TOKEN" \
+  'http://localhost:3000/api/dashboard?date=2026-11-24'
 ```
 
 ## Planned endpoints
@@ -724,48 +837,4 @@ Remove a goal.
 curl -i -b cookies.txt -X DELETE http://localhost:3000/api/goals/1
 ```
 
-### `GET /api/dashboard`
 
-Aggregated overview for the dashboard route.
-
-**Query parameters**
-
-| Name | Required | Format | Description |
-| --- | --- | --- | --- |
-| `date` | no | `YYYY-MM-DD` | Day to render; defaults to today in the user's timezone. |
-
-**Success — `200 OK`**
-
-```json
-{
-  "data": {
-    "date": "2026-11-25",
-    "summary": {
-      "buildStreak": 12,
-      "cleanStreak": 4,
-      "weeklyRate": 71
-    },
-    "habits": [
-      {
-        "id": "1",
-        "name": "Morning meditation",
-        "type": "build",
-        "completed": true,
-        "streak": 12
-      }
-    ],
-    "week": [
-      { "date": "2026-11-23", "completed": true, "missed": false, "future": false },
-      { "date": "2026-11-29", "completed": false, "missed": false, "future": true }
-    ]
-  }
-}
-```
-
-**Errors:** `400 VALIDATION_ERROR` (invalid date), `401 UNAUTHORIZED`.
-
-**Sample curl**
-
-```bash
-curl -i -b cookies.txt 'http://localhost:3000/api/dashboard?date=2026-11-25'
-```

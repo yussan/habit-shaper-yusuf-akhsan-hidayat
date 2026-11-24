@@ -59,6 +59,7 @@ Implementation checklist for the coding test, ordered so that **all planning is 
 
 - [x] `POST /api/auth/login`: route/handler/repository/model layers, Zod + bcrypt verification, SHA-256 session token in an `HttpOnly` cookie
 - [x] `GET /api/habits`: Bearer-token auth middleware, `page`/`limit` load-more pagination, ownership-scoped query
+- [x] `GET /api/dashboard`: single response with summary cards and ISO week chart; habits excluded because `GET /api/habits` owns them
 - [x] `docs/api.md`: method/path, query parameters, payloads, success/error responses, and curl examples for the full v1 API surface
 - [ ] `POST /api/auth/register` and `/api/auth/logout` with the same layering
 - [ ] Habit CRUD, check-ins, relapses, and summary endpoints
