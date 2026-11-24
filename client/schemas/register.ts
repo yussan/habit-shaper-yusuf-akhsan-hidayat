@@ -1,0 +1,22 @@
+import { z } from 'zod'
+
+export const registerSchema = z
+  .object({
+    name: z.string().min(1, 'Full name is required'),
+    email: z
+      .string()
+      .min(1, 'Email is required')
+      .email('Enter a valid email address'),
+    password: z
+      .string()
+      .min(1, 'Password is required')
+      .min(8, 'Use at least 8 characters'),
+    confirmPassword: z.string().min(1, 'Please confirm your password'),
+  })
+  .refine((values) => values.password === values.confirmPassword, {
+    message: 'Passwords do not match',
+    path: ['confirmPassword'],
+  })
+
+export type RegisterInput = z.infer<typeof registerSchema>
+export type RegisterFieldErrors = Partial<Record<keyof RegisterInput, string>>

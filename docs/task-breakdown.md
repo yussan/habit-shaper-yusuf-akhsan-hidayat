@@ -73,7 +73,8 @@ Implementation checklist for the coding test, ordered so that **all planning is 
 - [x] `client/pages/index.tsx`: sign-in page (kept at `/`)
 - [x] `client/schemas/login.ts`: Zod schema for login (required email/password, email format) with per-field errors
 - [x] `client/pages/me.tsx`: static dashboard with streaks and weekly rates, reusing `HabitList`
-- [x] `client/components/form/TextField.tsx`: reusable text field used by register and habit forms
+- [x] `client/components/form/TextField.tsx`: reusable text field with optional Zod error display
+- [x] `client/schemas/register.ts`: Zod schema for registration (required fields, email format, min password length, matching confirmation)
 - [x] `client/components/form/SelectField.tsx`: select styled to match `TextField`, used by habit forms
 - [x] `client/components/habit/HabitForm.tsx`: shared add/edit habit form used by both list and detail pages
 - [x] `client/components/habit/HabitList.tsx`: reusable habit list with Done toggle and ellipsis menu (Edit/Delete)

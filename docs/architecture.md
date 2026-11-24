@@ -95,12 +95,13 @@ habit-shaper/
     │   ├── habits.ts
     │   └── goals.ts
     └── schemas/                 # Zod schemas — single source of truth for validation
-        └── login.ts             # loginSchema, LoginInput, LoginFieldErrors
+        ├── login.ts             # loginSchema, LoginInput, LoginFieldErrors
+        └── register.ts          # registerSchema, RegisterInput, RegisterFieldErrors
 ```
 
 ### `client/schemas/`
 
-Validation lives in `client/schemas/`, one file per domain (`login.ts` today; `register.ts`, `habit.ts`, and `goal.ts` as the API is added). Each file exports:
+Validation lives in `client/schemas/`, one file per domain (`login.ts` and `register.ts` today; `habit.ts` and `goal.ts` as the API is added). Each file exports:
 
 - a named `xSchema` built with Zod (e.g. `loginSchema`),
 - input types inferred with `z.infer` (e.g. `LoginInput`),
