@@ -22,6 +22,15 @@ import { createUser, findAuthUserByEmail } from '../repositories/user.repository
 // Keeps missing-user checks about as expensive as a real bcrypt comparison.
 const fallbackHash = bcrypt.hashSync('not-a-real-password', 12)
 
+function shouldUseSecureCookie(request: FastifyRequest) {
+  // Explicit override is useful behind a TLS-terminating proxy. Otherwise only
+  // mark the cookie Secure when this request actually arrived over HTTPS; a
+  // Secure cookie is not sent back over plain HTTP (e.g. Docker on localhost).
+  if (process.env.COOKIE_SECURE === 'true') return true
+  if (process.env.COOKIE_SECURE === 'false') return false
+  return request.protocol === 'https'
+}
+
 export async function loginHandler(request: FastifyRequest, reply: FastifyReply) {
   const body = (request.body ?? {}) as Record<string, unknown>
   const parsed = loginSchema.safeParse({
@@ -72,7 +81,7 @@ export async function loginHandler(request: FastifyRequest, reply: FastifyReply)
     `Expires=${expiresAt.toUTCString()}`,
   ]
 
-  if (process.env.NODE_ENV === 'production') cookieParts.push('Secure')
+  if (shouldUseSecureCookie(request)) cookieParts.push('Secure')
 
   reply.header('Set-Cookie', cookieParts.join('; '))
 
@@ -168,7 +177,7 @@ export async function logoutHandler(request: FastifyRequest, reply: FastifyReply
     'Expires=Thu, 01 Jan 1970 00:00:00 GMT',
   ]
 
-  if (process.env.NODE_ENV === 'production') clearCookieParts.push('Secure')
+  if (shouldUseSecureCookie(request)) clearCookieParts.push('Secure')
 
   reply.header('Set-Cookie', clearCookieParts.join('; '))
 

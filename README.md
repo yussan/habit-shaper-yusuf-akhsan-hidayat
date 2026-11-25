@@ -149,6 +149,7 @@ Optional overrides, set in `.env` before starting Compose:
 | `MYSQL_ROOT_PASSWORD` | `habit_shaper` | MySQL root password (use URL-safe characters) |
 | `MYSQL_HOST_PORT` | `3307` | Host port for MySQL; 3307 avoids a local MySQL on 3306 |
 | `SEED_USER_EMAIL` / `SEED_USER_PASSWORD` | demo values | First-boot demo login |
+| `COOKIE_SECURE` | auto | Set to `true` only behind HTTPS/TLS; plain HTTP Docker stays insecure-by-necessity |
 
 The container app always connects to `mysql://root:<MYSQL_ROOT_PASSWORD>@mysql:3306/habit_sharper`; no local `.env` `DATABASE_URL` is needed inside Docker. Data lives in the `habit-sharper_mysql-data` volume. Restarting keeps your data and skips seeding once any user exists.
 

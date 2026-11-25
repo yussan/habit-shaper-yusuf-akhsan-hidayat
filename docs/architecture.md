@@ -182,7 +182,7 @@ Streak and summary values are **derived at read time** from `habit_logs`; they a
 
 ## 6. Core Flows
 
-1. **Authentication** — User registers or logs in with email and password. The server verifies an Argon2/bcrypt hash and issues an opaque session token in an `HttpOnly`, `Secure`, `SameSite=Lax` cookie. Every API request resolves the user from that token; there is no email verification in v1.
+1. **Authentication** — User registers or logs in with email and password. The server verifies an Argon2/bcrypt hash and issues an opaque session token in an `HttpOnly`, `SameSite=Lax` cookie (`Secure` for HTTPS requests or when `COOKIE_SECURE=true`). Every API request resolves the user from that token; there is no email verification in v1.
 2. **Initial page load** — Fastify's per-request hooks create a route context and call the page's `getData` to fetch the user's habits and summaries from MySQL. The page is rendered to HTML on the server, and initial state is serialized for hydration. `client/context.ts` seeds the Valtio store from that state so client and server render the same markup.
 3. **Build check-in** — User marks a habit complete for a date (default: today). The API appends a `completion` `add` log (or a `remove` log to undo). Derived streaks and summaries recompute from the effective log state on the next read.
 4. **Break tracking** — User records a relapse with an optional note, or undoes one to restore a clean day. The current clean streak is the count of consecutive scheduled days with no active relapse; the historical log is preserved.

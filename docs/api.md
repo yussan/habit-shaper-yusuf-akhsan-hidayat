@@ -75,6 +75,8 @@ Sets an `HttpOnly` cookie:
 set-cookie: habit_shaper_session=<token>; HttpOnly; Path=/; SameSite=Lax; Max-Age=604800
 ```
 
+`Secure` is added automatically when the request arrives over HTTPS, or when `COOKIE_SECURE=true` is set. Plain-HTTP Docker on localhost therefore receives a usable cookie without `Secure`.
+
 Response body. The `token` is the same value as the cookie and is returned once so clients that prefer `Authorization: Bearer <token>` can use it when protected endpoints are wired:
 
 ```json
@@ -1025,7 +1027,7 @@ End the current session. Requires authentication; accepts a Bearer token or the 
 { "data": { "ok": true } }
 ```
 
-The response also includes `Set-Cookie: habit_shaper_session=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT` (plus `Secure` in production).
+The response also includes `Set-Cookie: habit_shaper_session=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT`, with `Secure` added for HTTPS requests or when `COOKIE_SECURE=true`.
 
 **Errors**
 
