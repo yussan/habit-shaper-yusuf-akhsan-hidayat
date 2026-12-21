@@ -21,9 +21,9 @@ See the [source requirements](docs/requirements.md) and [architecture](docs/arch
 - **Node.js** `^20.19.0` or `>=22.12.0` (developed on Node 22.13.1)
 - **pnpm** 10 or later (`corepack enable` is the easiest way to install it)
 - **Docker + Docker Compose** — enough to run the whole stack (`docker compose up --build`)
-- **MySQL 8** — only needed for migrations and API persistence; the SSR UI still runs without it
+- **MySQL 8** — or Docker Compose for migrations and API persistence; the SSR UI still runs without it
 
-Copy `.env.example` to `.env` and adjust `DATABASE_URL` before using database commands.
+Copy `.env.example` to `.env`. For a local app process connected to Compose MySQL, keep `DATABASE_URL` pointed at `127.0.0.1:3307`; the password must match `MYSQL_ROOT_PASSWORD`.
 
 ## Tech stack
 
@@ -47,6 +47,15 @@ pnpm install
 ```
 
 ### Development
+
+When running the app with `pnpm dev` and MySQL in Docker, connect through the host-published port. The Compose hostname `mysql` only works from containers on the Compose network.
+
+```bash
+docker compose up -d mysql
+pnpm migrate
+```
+
+The `.env.example` defaults match this setup (`127.0.0.1:3307`, password `habit_shaper`). If you override `MYSQL_HOST_PORT` or `MYSQL_ROOT_PASSWORD`, update `DATABASE_URL` to match. Run migrations again after changing the schema.
 
 ```bash
 pnpm dev
