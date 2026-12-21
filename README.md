@@ -2,6 +2,8 @@
 
 A lightweight web application for building positive habits, breaking negative ones, and tracking linked goals.
 
+![thumbnail yussan habit sharper]("client/assets/images/thumbnail - yussan - habit sharper.jpeg")
+
 ## About this project
 
 Habit Shaper supports three core flows:
